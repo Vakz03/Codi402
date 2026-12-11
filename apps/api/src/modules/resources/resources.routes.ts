@@ -10,6 +10,26 @@ import {
 import { prisma } from "../../lib/prisma.js";
 import { sendError, sendOk } from "../../lib/http.js";
 import { requireAuth } from "../auth/auth.guard.js";
+import { getRemainingUnlocks } from "./capacity.js";
+
+function validatePayloadForType(data: {
+  type: "ARTICLE" | "LINK" | "FILE" | "API_ENDPOINT";
+  contentMarkdown?: string | null;
+  targetUrl?: string | null;
+  fileBase64?: string | null;
+  fileName?: string | null;
+}): string | null {
+  if (data.type === "ARTICLE" && !data.contentMarkdown?.trim()) {
+    return "Los recursos tipo ARTICLE requieren contentMarkdown";
+  }
+  if (data.type === "LINK" && !data.targetUrl?.trim()) {
+    return "Los recursos tipo LINK requieren targetUrl";
+  }
+  if (data.type === "FILE" && (!data.fileBase64 || !data.fileName?.trim())) {
+    return "Los recursos tipo FILE requieren fileBase64 y fileName";
+  }
+  return null;
+}
 
 function mapResource(row: {
   id: string;
@@ -85,6 +105,11 @@ export async function resourcesRoutes(app: FastifyInstance) {
       }
 
       const data = parsed.data;
+      const payloadError = validatePayloadForType(data);
+      if (payloadError) {
+        return sendError(reply, 400, "VALIDATION_ERROR", payloadError);
+      }
+
       const slugTaken = await prisma.resource.findUnique({
         where: { slug: data.slug },
       });
@@ -230,20 +255,11 @@ export async function resourcesRoutes(app: FastifyInstance) {
         return sendError(reply, 404, "NOT_FOUND", "Recurso no encontrado");
       }
 
-      let remainingUnlocks: number | null = null;
-      if (resource.maxUnlocks !== null) {
-        const activePending = await prisma.codiPayment.count({
-          where: {
-            resourceId: resource.id,
-            status: "PENDING",
-            OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
-          },
-        });
-        remainingUnlocks = Math.max(
-          0,
-          resource.maxUnlocks - (resource.unlockCount + activePending),
-        );
-      }
+      const remainingUnlocks = await getRemainingUnlocks({
+        resourceId: resource.id,
+        maxUnlocks: resource.maxUnlocks,
+        unlockCount: resource.unlockCount,
+      });
 
       const preview: PublicResourcePreview = {
         id: resource.id,

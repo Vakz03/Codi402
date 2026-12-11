@@ -10,6 +10,7 @@ import { prisma } from "../../lib/prisma.js";
 import { sendError, sendOk } from "../../lib/http.js";
 import { verifyPaymentProof } from "../../lib/proof.js";
 import { getPeyAdapter } from "../pey/pey.webhook.js";
+import { getRemainingUnlocks } from "../resources/capacity.js";
 
 function readHeader(request: FastifyRequest, key: string): string | undefined {
   const raw = request.headers[key];
@@ -188,23 +189,18 @@ export async function gateRoutes(app: FastifyInstance) {
 
     // 2. Si el recurso tiene cupo limitado, contar pagados + cobros PENDING vigentes
     // para evitar sobreventa en los ultimos lugares antes de emitir QR CoDi
-    if (resource.maxUnlocks !== null) {
-      const now = new Date();
-      const activePending = await prisma.codiPayment.count({
-        where: {
-          resourceId: resource.id,
-          status: "PENDING",
-          OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-        },
-      });
-      if (resource.unlockCount + activePending >= resource.maxUnlocks) {
-        return sendError(
-          reply,
-          410,
-          "SOLD_OUT",
-          "Cupo agotado o reservado para este acceso anticipado; no se generaron cargos",
-        );
-      }
+    const remainingUnlocks = await getRemainingUnlocks({
+      resourceId: resource.id,
+      maxUnlocks: resource.maxUnlocks,
+      unlockCount: resource.unlockCount,
+    });
+    if (remainingUnlocks !== null && remainingUnlocks <= 0) {
+      return sendError(
+        reply,
+        410,
+        "SOLD_OUT",
+        "Cupo agotado o reservado para este acceso anticipado; no se generaron cargos",
+      );
     }
 
     // 3. Sin pago valido -> responder HTTP 402 Payment Required con QR CoDi dinamico
