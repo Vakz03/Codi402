@@ -17,7 +17,7 @@ Todas las rutas y esquemas viven en `packages/shared/src/`.
 
 ### Recursos Protegidos (`Vakz03`)
 - `GET /api/v1/resources` (Bearer) => `Resource[]`
-- `POST /api/v1/resources` (Bearer) -> `CreateResourceSchema` => `Resource`
+- `POST /api/v1/resources` (Bearer) -> `CreateResourceSchema` => `Resource` (valida payload segun `type`: `ARTICLE` -> `contentMarkdown`, `LINK` -> `targetUrl`, `FILE` -> `fileBase64` + `fileName`)
 - `PATCH /api/v1/resources/:id` (Bearer) -> `UpdateResourceSchema` => `Resource`
 - `DELETE /api/v1/resources/:id` (Bearer) => `{ deleted: true, id }`
 - `GET /api/v1/public/resources/:slug` (Publico) => `PublicResourcePreview`
@@ -32,6 +32,6 @@ Todas las rutas y esquemas viven en `packages/shared/src/`.
 - `createCodi402Middleware({ peyApiKey, proofSecret })`: conecta directamente con `api.pey.mx` usando la `PEY_API_KEY` propia del desarrollador (sin intermediacion ni reventa del API de pey).
 
 ### Pagos CoDi & Webhooks pey (`SacoDePapas`)
-- `GET /api/v1/payments/:paymentId` (Publico) => `CodiPayment` (incluye `proofToken` cuando `status === "PAID"`)
-- `POST /api/v1/payments/:paymentId/mock-confirm` (Solo `PEY_MODE=mock`) -> `MockConfirmPaymentSchema` => `CodiPayment`
+- `GET /api/v1/payments/:paymentId` (Publico) => `CodiPayment` (incluye `proofToken` cuando `status === "PAID"`; marca `EXPIRED` automaticamente si vencio `expiresAt`)
+- `POST /api/v1/payments/:paymentId/mock-confirm` (Solo `PEY_MODE=mock`) -> `MockConfirmPaymentSchema` => `CodiPayment` (devuelve `409 PAYMENT_EXPIRED` si el cobro vencio)
 - `POST /api/v1/webhooks/pey` (Firmado con Standard Webhooks) => `{ received: true, paymentId }`
