@@ -1,0 +1,22 @@
+{
+  "name": "codi402",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev --workspace=@codi402/api",
+    "dev:web": "npm run dev --workspace=@codi402/web",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "db:generate": "npm run db:generate --workspace=@codi402/api",
+    "db:push": "npm run db:push --workspace=@codi402/api",
+    "db:migrate": "npm run db:migrate --workspace=@codi402/api",
+    "db:seed": "npm run db:seed --workspace=@codi402/api"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.2"
+  }
+}

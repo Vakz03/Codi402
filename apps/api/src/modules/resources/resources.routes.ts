@@ -1,0 +1,269 @@
+import type { FastifyInstance } from "fastify";
+import {
+  API_ROUTES,
+  CreateResourceSchema,
+  MAX_FILE_BYTES,
+  UpdateResourceSchema,
+  type PublicResourcePreview,
+  type Resource,
+} from "@codi402/shared";
+import { prisma } from "../../lib/prisma.js";
+import { sendError, sendOk } from "../../lib/http.js";
+import { requireAuth } from "../auth/auth.guard.js";
+
+function mapResource(row: {
+  id: string;
+  creatorId: string;
+  slug: string;
+  title: string;
+  description: string | null;
+  previewText: string | null;
+  type: "ARTICLE" | "LINK" | "FILE" | "API_ENDPOINT";
+  accessMode: "ONE_TIME" | "TIME_PASS";
+  passDurationHours: number;
+  priceCents: number;
+  maxUnlocks: number | null;
+  active: boolean;
+  fileName: string | null;
+  fileMimeType: string | null;
+  fileSizeBytes: number | null;
+  unlockCount: number;
+  totalRevenueCents: number;
+  createdAt: Date;
+  updatedAt: Date;
+}): Resource {
+  return {
+    id: row.id,
+    creatorId: row.creatorId,
+    slug: row.slug,
+    title: row.title,
+    description: row.description,
+    previewText: row.previewText,
+    type: row.type,
+    accessMode: row.accessMode,
+    passDurationHours: row.passDurationHours,
+    priceCents: row.priceCents,
+    currency: "MXN",
+    maxUnlocks: row.maxUnlocks,
+    active: row.active,
+    fileName: row.fileName,
+    fileMimeType: row.fileMimeType,
+    fileSizeBytes: row.fileSizeBytes,
+    unlockCount: row.unlockCount,
+    totalRevenueCents: row.totalRevenueCents,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+export async function resourcesRoutes(app: FastifyInstance) {
+  app.get(
+    API_ROUTES.resources.list,
+    { preHandler: requireAuth },
+    async (request, reply) => {
+      const rows = await prisma.resource.findMany({
+        where: { creatorId: request.auth!.creatorId },
+        orderBy: { createdAt: "desc" },
+      });
+      return sendOk(reply, rows.map(mapResource));
+    },
+  );
+
+  app.post(
+    API_ROUTES.resources.create,
+    { preHandler: requireAuth },
+    async (request, reply) => {
+      const parsed = CreateResourceSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return sendError(
+          reply,
+          400,
+          "VALIDATION_ERROR",
+          "Datos de recurso invalidos",
+          parsed.error.flatten(),
+        );
+      }
+
+      const data = parsed.data;
+      const slugTaken = await prisma.resource.findUnique({
+        where: { slug: data.slug },
+      });
+      if (slugTaken) {
+        return sendError(reply, 409, "CONFLICT", "Ese slug ya esta en uso");
+      }
+
+      let fileBytes: Uint8Array<ArrayBuffer> | null = null;
+      let fileSizeBytes: number | null = null;
+      if (data.fileBase64) {
+        fileBytes = Uint8Array.from(Buffer.from(data.fileBase64, "base64"));
+        fileSizeBytes = fileBytes.byteLength;
+        if (fileSizeBytes > MAX_FILE_BYTES) {
+          return sendError(
+            reply,
+            413,
+            "FILE_TOO_LARGE",
+            "El archivo supera el limite de 5 MB",
+          );
+        }
+      }
+
+      const created = await prisma.resource.create({
+        data: {
+          creatorId: request.auth!.creatorId,
+          slug: data.slug,
+          title: data.title,
+          description: data.description ?? null,
+          previewText: data.previewText ?? null,
+          type: data.type,
+          accessMode: data.accessMode,
+          passDurationHours: data.passDurationHours,
+          priceCents: data.priceCents,
+          maxUnlocks: data.maxUnlocks ?? null,
+          active: data.active,
+          contentMarkdown: data.contentMarkdown ?? null,
+          targetUrl: data.targetUrl ?? null,
+          fileName: data.fileName ?? null,
+          fileMimeType: data.fileMimeType ?? null,
+          fileSizeBytes,
+          fileBytes,
+        },
+      });
+
+      return sendOk(reply, mapResource(created), 201);
+    },
+  );
+
+  app.patch<{ Params: { id: string } }>(
+    "/api/v1/resources/:id",
+    { preHandler: requireAuth },
+    async (request, reply) => {
+      const parsed = UpdateResourceSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return sendError(
+          reply,
+          400,
+          "VALIDATION_ERROR",
+          "Datos de actualizacion invalidos",
+          parsed.error.flatten(),
+        );
+      }
+
+      const existing = await prisma.resource.findFirst({
+        where: {
+          id: request.params.id,
+          creatorId: request.auth!.creatorId,
+        },
+      });
+      if (!existing) {
+        return sendError(reply, 404, "NOT_FOUND", "Recurso no encontrado");
+      }
+
+      const data = parsed.data;
+      let fileBytes: Uint8Array<ArrayBuffer> | undefined;
+      let fileSizeBytes: number | undefined;
+      if (data.fileBase64 !== undefined) {
+        fileBytes = Uint8Array.from(Buffer.from(data.fileBase64, "base64"));
+        fileSizeBytes = fileBytes.byteLength;
+        if (fileSizeBytes > MAX_FILE_BYTES) {
+          return sendError(
+            reply,
+            413,
+            "FILE_TOO_LARGE",
+            "El archivo supera el limite de 5 MB",
+          );
+        }
+      }
+
+      const updated = await prisma.resource.update({
+        where: { id: existing.id },
+        data: {
+          title: data.title,
+          description: data.description,
+          previewText: data.previewText,
+          type: data.type,
+          accessMode: data.accessMode,
+          passDurationHours: data.passDurationHours,
+          priceCents: data.priceCents,
+          maxUnlocks: data.maxUnlocks,
+          active: data.active,
+          contentMarkdown: data.contentMarkdown,
+          targetUrl: data.targetUrl,
+          fileName: data.fileName,
+          fileMimeType: data.fileMimeType,
+          ...(fileBytes !== undefined ? { fileBytes, fileSizeBytes } : {}),
+        },
+      });
+
+      return sendOk(reply, mapResource(updated));
+    },
+  );
+
+  app.delete<{ Params: { id: string } }>(
+    "/api/v1/resources/:id",
+    { preHandler: requireAuth },
+    async (request, reply) => {
+      const existing = await prisma.resource.findFirst({
+        where: {
+          id: request.params.id,
+          creatorId: request.auth!.creatorId,
+        },
+      });
+      if (!existing) {
+        return sendError(reply, 404, "NOT_FOUND", "Recurso no encontrado");
+      }
+
+      await prisma.resource.delete({ where: { id: existing.id } });
+      return sendOk(reply, { deleted: true, id: existing.id });
+    },
+  );
+
+  // Vista previa publica (sin exponer contentMarkdown, targetUrl ni fileBytes)
+  app.get<{ Params: { slug: string } }>(
+    "/api/v1/public/resources/:slug",
+    async (request, reply) => {
+      const resource = await prisma.resource.findUnique({
+        where: { slug: request.params.slug },
+        include: { creator: true },
+      });
+
+      if (!resource || !resource.active) {
+        return sendError(reply, 404, "NOT_FOUND", "Recurso no encontrado");
+      }
+
+      let remainingUnlocks: number | null = null;
+      if (resource.maxUnlocks !== null) {
+        const activePending = await prisma.codiPayment.count({
+          where: {
+            resourceId: resource.id,
+            status: "PENDING",
+            OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+          },
+        });
+        remainingUnlocks = Math.max(
+          0,
+          resource.maxUnlocks - (resource.unlockCount + activePending),
+        );
+      }
+
+      const preview: PublicResourcePreview = {
+        id: resource.id,
+        slug: resource.slug,
+        creatorName: resource.creator.creatorName,
+        title: resource.title,
+        description: resource.description,
+        previewText: resource.previewText,
+        type: resource.type,
+        accessMode: resource.accessMode,
+        passDurationHours: resource.passDurationHours,
+        priceCents: resource.priceCents,
+        currency: "MXN",
+        maxUnlocks: resource.maxUnlocks,
+        remainingUnlocks,
+        fileName: resource.fileName,
+        fileSizeBytes: resource.fileSizeBytes,
+      };
+
+      return sendOk(reply, preview);
+    },
+  );
+}

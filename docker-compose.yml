@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: codi402-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: codi402
+      POSTGRES_PASSWORD: codi402_dev_password
+      POSTGRES_DB: codi402
+    ports:
+      - "5432:5432"
+    volumes:
+      - codi402_pgdata:/var/lib/postgresql/data
+
+volumes:
+  codi402_pgdata:

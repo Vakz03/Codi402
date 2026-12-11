@@ -1,0 +1,107 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ResourceType {
+  ARTICLE
+  LINK
+  FILE
+  API_ENDPOINT
+}
+
+enum AccessMode {
+  ONE_TIME
+  TIME_PASS
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  EXPIRED
+  FAILED
+}
+
+enum PaymentPurpose {
+  RESOURCE_UNLOCK
+}
+
+model Creator {
+  id           String   @id @default(cuid())
+  creatorName  String
+  email        String   @unique
+  passwordHash String
+  clabe        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  resources Resource[]
+  payments  CodiPayment[]
+}
+
+model Resource {
+  id                 String       @id @default(cuid())
+  creatorId          String
+  slug               String       @unique
+  title              String
+  description        String?
+  previewText        String?
+  type               ResourceType
+  accessMode         AccessMode   @default(ONE_TIME)
+  passDurationHours  Int          @default(24)
+  priceCents         Int
+  currency           String       @default("MXN")
+  maxUnlocks         Int?
+  active             Boolean      @default(true)
+
+  contentMarkdown String?
+  targetUrl       String?
+  fileName        String?
+  fileMimeType    String?
+  fileSizeBytes   Int?
+  fileBytes       Bytes?
+
+  unlockCount       Int @default(0)
+  totalRevenueCents Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  creator  Creator       @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  payments CodiPayment[]
+
+  @@index([creatorId])
+}
+
+model CodiPayment {
+  id               String         @id @default(cuid())
+  creatorId        String?
+  purpose          PaymentPurpose
+  resourceId       String?
+  status           PaymentStatus  @default(PENDING)
+  amountCents      Int
+  currency         String         @default("MXN")
+  provider         String
+  peyTransactionId String?        @unique
+  qrPayload        String?
+  paymentLinkUrl   String?
+  claveRastreo     String?
+  proofNonce       String?        @unique
+  proofUsedAt      DateTime?
+  proofExpiresAt   DateTime?
+  rawPayload       Json?
+  expiresAt        DateTime?
+  paidAt           DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  creator  Creator?  @relation(fields: [creatorId], references: [id], onDelete: SetNull)
+  resource Resource? @relation(fields: [resourceId], references: [id], onDelete: SetNull)
+
+  @@index([resourceId])
+  @@index([status])
+}
