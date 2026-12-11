@@ -81,9 +81,21 @@ export function mapPaymentDto(payment: {
   };
 }
 
+export function isPaymentExpired(
+  payment: { status: string; expiresAt: Date | null },
+  now = new Date(),
+): boolean {
+  return (
+    payment.status === "PENDING" &&
+    payment.expiresAt !== null &&
+    payment.expiresAt <= now
+  );
+}
+
 /**
  * Liquida un pago CoDi de forma idempotente:
  * emite proofNonce + proofExpiresAt e incrementa metricas del recurso.
+ * No liquida cobros expirados o fallidos.
  */
 export async function settlePaymentById(paymentId: string, claveRastreo: string) {
   return prisma.$transaction(async (tx) => {
@@ -92,9 +104,23 @@ export async function settlePaymentById(paymentId: string, claveRastreo: string)
       include: { resource: true },
     });
     if (!existing) return null;
-    if (existing.status === "PAID") return existing;
+    if (
+      existing.status === "PAID" ||
+      existing.status === "EXPIRED" ||
+      existing.status === "FAILED"
+    ) {
+      return existing;
+    }
 
     const now = new Date();
+    if (isPaymentExpired(existing, now)) {
+      return tx.codiPayment.update({
+        where: { id: existing.id },
+        data: { status: "EXPIRED" },
+        include: { resource: true },
+      });
+    }
+
     const durationHours = existing.resource?.passDurationHours ?? 24;
     const proofExpiresAt = new Date(now.getTime() + durationHours * 3600 * 1000);
     const proofNonce = crypto.randomBytes(16).toString("hex");
@@ -134,6 +160,16 @@ export async function paymentsRoutes(app: FastifyInstance) {
       if (!payment) {
         return sendError(reply, 404, "NOT_FOUND", "Pago no encontrado");
       }
+
+      if (isPaymentExpired(payment)) {
+        const expired = await prisma.codiPayment.update({
+          where: { id: payment.id },
+          data: { status: "EXPIRED" },
+          include: { resource: true },
+        });
+        return sendOk(reply, mapPaymentDto(expired));
+      }
+
       return sendOk(reply, mapPaymentDto(payment));
     },
   );
@@ -169,6 +205,14 @@ export async function paymentsRoutes(app: FastifyInstance) {
       const settled = await settlePaymentById(request.params.paymentId, clave);
       if (!settled) {
         return sendError(reply, 404, "NOT_FOUND", "Pago no encontrado");
+      }
+      if (settled.status === "EXPIRED") {
+        return sendError(
+          reply,
+          409,
+          "PAYMENT_EXPIRED",
+          "El cobro CoDi ya expiro; solicita un nuevo QR",
+        );
       }
 
       return sendOk(reply, mapPaymentDto(settled));
