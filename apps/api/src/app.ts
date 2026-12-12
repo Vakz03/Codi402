@@ -8,9 +8,9 @@ import { resourcesRoutes } from "./modules/resources/resources.routes.js";
 import { paymentsRoutes } from "./modules/pey/payments.routes.js";
 import { gateRoutes } from "./modules/gate/gate.routes.js";
 
-export async function buildApp() {
+export async function buildApp(opts?: { logger?: boolean }) {
   const app = Fastify({
-    logger: true,
+    logger: opts?.logger ?? true,
     bodyLimit: 8 * 1024 * 1024, // Soporta subida de archivos base64 hasta 5MB
   });
 
