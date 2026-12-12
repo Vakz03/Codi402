@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   Http402Challenge,
   UnlockedResourcePayload,
@@ -25,6 +25,9 @@ export function ApiPlaygroundCard() {
   );
   const [unlocked, setUnlocked] = useState<UnlockedResourcePayload | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const unlockingProofRef = useRef<string | null>(null);
+  const inputTextRef = useRef(inputText);
+  inputTextRef.current = inputText;
 
   const qrSvg = useMemo(
     () => (challenge?.qrPayload ? buildQrSvgData(challenge.qrPayload) : null),
@@ -35,11 +38,13 @@ export function ApiPlaygroundCard() {
     [challenge?.paymentLinkUrl],
   );
 
-  const unlockWithToken = useCallback(
-    async (proofToken: string) => {
+  const unlockWithToken = useCallback(async (proofToken: string) => {
+    if (unlockingProofRef.current === proofToken) return;
+    unlockingProofRef.current = proofToken;
+    try {
       const res = await apiClient.gate.access(DEMO_API_SLUG, {
         proofToken,
-        text: inputText.trim() || undefined,
+        text: inputTextRef.current.trim() || undefined,
       });
       setHttpStatus(res.status);
       if (res.status === 200 && "data" in res) {
@@ -50,9 +55,12 @@ export function ApiPlaygroundCard() {
         setErrorMessage(normalizeUiError(res.error.message));
         setRawJson(JSON.stringify({ ok: false, error: res.error }, null, 2));
       }
-    },
-    [inputText],
-  );
+    } finally {
+      if (unlockingProofRef.current === proofToken) {
+        unlockingProofRef.current = null;
+      }
+    }
+  }, []);
 
   useEffect(() => {
     if (!challenge) return;

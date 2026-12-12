@@ -68,42 +68,53 @@ export function PaywallClient({
   const [isPolling, setIsPolling] = useState(false);
 
   const autoCheckedRef = useRef(false);
+  const unlockingProofRef = useRef<string | null>(null);
+  const apiTextRef = useRef(apiTextInput);
+  apiTextRef.current = apiTextInput;
 
   const completeUnlockWithProof = useCallback(
     async (proofToken: string, textParam?: string) => {
-      const res = await apiClient.gate.access(slug, {
-        proofToken,
-        text: textParam,
-      });
+      if (unlockingProofRef.current === proofToken) return false;
+      unlockingProofRef.current = proofToken;
+      try {
+        const res = await apiClient.gate.access(slug, {
+          proofToken,
+          text: textParam,
+        });
 
-      if (res.status === 200 && "data" in res) {
-        if (res.data.accessMode === "TIME_PASS") {
-          setStoredProofToken(slug, proofToken, res.data.expiresAt);
-        } else {
+        if (res.status === 200 && "data" in res) {
+          if (res.data.accessMode === "TIME_PASS") {
+            setStoredProofToken(slug, proofToken, res.data.expiresAt);
+          } else {
+            clearStoredProofToken(slug);
+          }
+          setActiveProofToken(proofToken);
+          setUnlockedPayload(res.data);
+          setChallenge(null);
+          setPhase("unlocked");
+          setActionError(null);
+          setLiveStatusMessage("Pago confirmado. Recurso desbloqueado.");
+          return true;
+        }
+
+        if (res.status === 410) {
+          setPhase("sold_out");
+          setChallenge(null);
+          return false;
+        }
+
+        if (res.status === 401 || res.status === 403 || res.status === 402) {
           clearStoredProofToken(slug);
+          if ("error" in res) {
+            setActionError(normalizeUiError(res.error.message));
+          }
         }
-        setActiveProofToken(proofToken);
-        setUnlockedPayload(res.data);
-        setChallenge(null);
-        setPhase("unlocked");
-        setActionError(null);
-        setLiveStatusMessage("Pago confirmado. Recurso desbloqueado.");
-        return true;
-      }
-
-      if (res.status === 410) {
-        setPhase("sold_out");
-        setChallenge(null);
         return false;
-      }
-
-      if (res.status === 401 || res.status === 403 || res.status === 402) {
-        clearStoredProofToken(slug);
-        if ("error" in res) {
-          setActionError(normalizeUiError(res.error.message));
+      } finally {
+        if (unlockingProofRef.current === proofToken) {
+          unlockingProofRef.current = null;
         }
       }
-      return false;
     },
     [slug],
   );
@@ -161,7 +172,7 @@ export function PaywallClient({
           setIsPolling(false);
           await completeUnlockWithProof(
             payment.proofToken,
-            apiTextInput.trim() || undefined,
+            apiTextRef.current.trim() || undefined,
           );
           return;
         }
@@ -195,7 +206,7 @@ export function PaywallClient({
       window.clearInterval(intervalId);
       setIsPolling(false);
     };
-  }, [apiTextInput, challenge, completeUnlockWithProof, phase]);
+  }, [challenge, completeUnlockWithProof, phase]);
 
   async function handleRetryPreview() {
     setIsRetryingPreview(true);
