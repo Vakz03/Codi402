@@ -25,8 +25,11 @@ Todas las rutas y esquemas viven en `packages/shared/src/`.
 ### Motor HTTP 402 (`Vakz03`)
 - `GET|POST /api/v1/gate/:slug` (Publico, acepta `X-Payment-Proof`):
   - **Sin pago valido:** `402 Payment Required` => `Http402Challenge` (con `qrPayload`, `paymentLinkUrl`, `pollUrl`).
-  - **Cupo agotado (`maxUnlocks`):** `410 Gone` => `SOLD_OUT` (cierra antes de emitir QR CoDi).
+  - **Cupo agotado (`maxUnlocks`):** `410 Gone` => `SOLD_OUT` (cierra antes de emitir QR CoDi considerando `unlockCount + PENDING vigentes`).
   - **Con pago valido:** `200 OK` => `UnlockedResourcePayload` (contenido, link, archivo base64 o resultado API + `claveRastreo`).
+- `GET /api/v1/gate/:slug/download` (Publico, requiere `X-Payment-Proof`):
+  - **Sin comprobante:** `402 Payment Required`.
+  - **Con comprobante valido:** `200 OK` entrega el archivo binario directo (`Content-Type`, `Content-Disposition: attachment`, `Cache-Control: private, no-store`).
 
 ### SDK Open-Source BYOK (`packages/sdk` — `Vakz03`)
 - `createCodi402Middleware({ peyApiKey, proofSecret })`: conecta directamente con `api.pey.mx` usando la `PEY_API_KEY` propia del desarrollador (sin intermediacion ni reventa del API de pey).
