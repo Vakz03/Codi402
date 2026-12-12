@@ -1,10 +1,26 @@
 import type { Metadata } from "next";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
+const inter = Inter({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-inter",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-jetbrains-mono",
+});
+
 export const metadata: Metadata = {
-  title: "Codi402 — Micropagos HTTP 402 sobre CoDi",
+  title: {
+    default: "Codi402 — Micropagos HTTP 402 sobre CoDi",
+    template: "%s | Codi402",
+  },
   description:
-    "Desbloquea articulos, archivos, enlaces y APIs con micropagos CoDi en MXN sin comisiones ni suscripciones.",
+    "Desbloquea artículos, archivos, enlaces y APIs con micropagos CoDi en MXN sin comisiones ni suscripciones.",
 };
 
 export default function RootLayout({
@@ -13,8 +29,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="es">
-      <body>{children}</body>
+    <html lang="es" className={`${inter.variable} ${jetbrainsMono.variable}`}>
+      <body className="flex min-h-screen flex-col bg-bg text-text antialiased">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-accent-text"
+        >
+          Saltar al contenido principal
+        </a>
+        {children}
+      </body>
     </html>
   );
 }
