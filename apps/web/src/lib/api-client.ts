@@ -137,6 +137,15 @@ export const apiClient = {
         },
       };
     },
+    downloadFile: async (slug: string, proofToken: string): Promise<Response> => {
+      return fetch(`${API_BASE}${API_ROUTES.gate.download(slug)}`, {
+        method: "GET",
+        headers: {
+          [CODI402_HEADERS.paymentProof]: proofToken,
+        },
+        cache: "no-store",
+      });
+    },
   },
 
   payments: {

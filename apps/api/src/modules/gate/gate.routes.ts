@@ -87,6 +87,68 @@ async function sendHttp402Challenge(
   return reply.code(402).send(body);
 }
 
+function sanitizeDownloadFilename(name: string): string {
+  return name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120) || "archivo.bin";
+}
+
+async function validateProofForResource(
+  proofToken: string,
+  resource: { id: string; accessMode: "ONE_TIME" | "TIME_PASS" },
+  reply: FastifyReply,
+) {
+  const decoded = verifyPaymentProof(proofToken, env.PROOF_SIGNING_SECRET);
+  if (!decoded || decoded.resourceId !== resource.id) {
+    sendError(
+      reply,
+      401,
+      "PROOF_INVALID",
+      "Comprobante X-Payment-Proof invalido para este recurso",
+    );
+    return null;
+  }
+
+  const payment = await prisma.codiPayment.findUnique({
+    where: { id: decoded.paymentId },
+  });
+
+  if (
+    !payment ||
+    payment.status !== "PAID" ||
+    payment.proofNonce !== decoded.nonce
+  ) {
+    sendError(reply, 401, "PROOF_INVALID", "El pago asociado no es valido");
+    return null;
+  }
+
+  if (payment.proofExpiresAt && payment.proofExpiresAt < new Date()) {
+    sendError(
+      reply,
+      402,
+      "PAYMENT_EXPIRED",
+      "Tu pase temporal expiro; genera un nuevo cobro CoDi",
+    );
+    return null;
+  }
+
+  if (resource.accessMode === "ONE_TIME") {
+    const updated = await prisma.codiPayment.updateMany({
+      where: { id: payment.id, proofUsedAt: null },
+      data: { proofUsedAt: new Date() },
+    });
+    if (updated.count === 0) {
+      sendError(
+        reply,
+        403,
+        "PROOF_ALREADY_USED",
+        "Este comprobante de un solo uso ya fue utilizado",
+      );
+      return null;
+    }
+  }
+
+  return payment;
+}
+
 export async function gateRoutes(app: FastifyInstance) {
   const handleGateAccess = async (
     request: FastifyRequest<{
@@ -108,57 +170,8 @@ export async function gateRoutes(app: FastifyInstance) {
 
     // 1. Validar comprobante directo X-Payment-Proof (JWT firmado emitido tras pago CoDi)
     if (proofToken) {
-      const decoded = verifyPaymentProof(proofToken, env.PROOF_SIGNING_SECRET);
-      if (!decoded || decoded.resourceId !== resource.id) {
-        return sendError(
-          reply,
-          401,
-          "PROOF_INVALID",
-          "Comprobante X-Payment-Proof invalido para este recurso",
-        );
-      }
-
-      const payment = await prisma.codiPayment.findUnique({
-        where: { id: decoded.paymentId },
-      });
-
-      if (
-        !payment ||
-        payment.status !== "PAID" ||
-        payment.proofNonce !== decoded.nonce
-      ) {
-        return sendError(
-          reply,
-          401,
-          "PROOF_INVALID",
-          "El pago asociado no es valido",
-        );
-      }
-
-      if (payment.proofExpiresAt && payment.proofExpiresAt < new Date()) {
-        return sendError(
-          reply,
-          402,
-          "PAYMENT_EXPIRED",
-          "Tu pase temporal expiro; genera un nuevo cobro CoDi",
-        );
-      }
-
-      if (resource.accessMode === "ONE_TIME") {
-        // Consumo atomico anti-reuso / anti-compartir
-        const updated = await prisma.codiPayment.updateMany({
-          where: { id: payment.id, proofUsedAt: null },
-          data: { proofUsedAt: new Date() },
-        });
-        if (updated.count === 0) {
-          return sendError(
-            reply,
-            403,
-            "PROOF_ALREADY_USED",
-            "Este comprobante de un solo uso ya fue utilizado",
-          );
-        }
-      }
+      const payment = await validateProofForResource(proofToken, resource, reply);
+      if (!payment) return;
 
       const payload: UnlockedResourcePayload = {
         resourceId: resource.id,
@@ -210,6 +223,47 @@ export async function gateRoutes(app: FastifyInstance) {
 
   app.get("/api/v1/gate/:slug", handleGateAccess);
   app.post("/api/v1/gate/:slug", handleGateAccess);
+
+  // Entrega binaria directa para recursos FILE <= 5 MB protegidos por X-Payment-Proof
+  app.get<{ Params: { slug: string } }>(
+    "/api/v1/gate/:slug/download",
+    async (request, reply) => {
+      const resource = await prisma.resource.findUnique({
+        where: { slug: request.params.slug },
+      });
+
+      if (!resource || !resource.active || !resource.fileBytes) {
+        return sendError(reply, 404, "NOT_FOUND", "Archivo no encontrado");
+      }
+
+      const proofToken = readHeader(request, CODI402_HEADERS.paymentProof);
+      if (!proofToken) {
+        return sendError(
+          reply,
+          402,
+          "PAYMENT_REQUIRED",
+          "Se requiere header X-Payment-Proof valido para descargar este archivo",
+        );
+      }
+
+      const payment = await validateProofForResource(proofToken, resource, reply);
+      if (!payment) return;
+
+      const safeName = sanitizeDownloadFilename(
+        resource.fileName ?? `${resource.slug}.bin`,
+      );
+      reply.header(
+        "content-type",
+        resource.fileMimeType ?? "application/octet-stream",
+      );
+      reply.header(
+        "content-disposition",
+        `attachment; filename="${safeName}"`,
+      );
+      reply.header("cache-control", "private, no-store");
+      return reply.code(200).send(Buffer.from(resource.fileBytes));
+    },
+  );
 }
 
 function buildDemoApiResult(inputText?: string) {

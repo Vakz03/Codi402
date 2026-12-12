@@ -34,6 +34,7 @@ export const API_ROUTES = {
   },
   gate: {
     access: (slug: string) => `/api/v1/gate/${slug}`,
+    download: (slug: string) => `/api/v1/gate/${slug}/download`,
     demoAiSummary: "/api/v1/demo/ai-summary",
   },
   payments: {
