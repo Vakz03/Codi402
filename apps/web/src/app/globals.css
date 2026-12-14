@@ -1,16 +1,18 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #fafaf9;
+  --bg: #ffffff;
   --surface: #ffffff;
-  --surface-subtle: #f4f4f5;
-  --text: #09090b;
-  --muted: #52525b;
-  --border: #e4e4e7;
-  --border-strong: #d4d4d8;
-  --accent: #0f766e;
-  --accent-hover: #115e59;
+  --surface-subtle: #fafafa;
+  --text: #0a0a0a;
+  --muted: #737373;
+  --border: #e5e5e5;
+  --border-strong: #d4d4d4;
+  --accent: #0052ff;
+  --accent-hover: #0044cc;
   --accent-text: #ffffff;
+  --primary: #171717;
+  --primary-hover: #0052ff;
   --success-bg: #ecfdf5;
   --success-border: #a7f3d0;
   --success-text: #065f46;
@@ -19,7 +21,7 @@
   --warning-text: #92400e;
   --danger-bg: #fef2f2;
   --danger-border: #fecaca;
-  --danger-text: #991b1b;
+  --danger-text: #e40014;
 }
 
 @theme inline {
@@ -33,6 +35,8 @@
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-accent-text: var(--accent-text);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-success-bg: var(--success-bg);
   --color-success-border: var(--success-border);
   --color-success-text: var(--success-text);
@@ -42,8 +46,15 @@
   --color-danger-bg: var(--danger-bg);
   --color-danger-border: var(--danger-border);
   --color-danger-text: var(--danger-text);
-  --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.anyvent-grid-bg {
+  background-image:
+    linear-gradient(to right, #f0f0f0 1px, transparent 1px),
+    linear-gradient(to bottom, #f0f0f0 1px, transparent 1px);
+  background-size: 48px 48px;
 }
 
 @layer base {

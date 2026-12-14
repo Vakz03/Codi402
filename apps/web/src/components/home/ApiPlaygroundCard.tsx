@@ -148,16 +148,16 @@ export function ApiPlaygroundCard() {
   return (
     <section
       aria-labelledby="playground-heading"
-      className="mt-12 rounded-lg border border-border bg-surface p-5 sm:p-6"
+      className="mt-14 rounded-2xl border border-border bg-surface-subtle p-6 sm:p-7"
     >
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
         <div>
-          <p className="font-mono text-xs font-medium text-accent uppercase">
-            PLAYGROUND EN VIVO · $2 MXN / LLAMADA
+          <p className="font-mono text-[11px] font-semibold tracking-[0.12em] text-accent uppercase">
+            PLAYGROUND EN VIVO · $0.01 MXN / LLAMADA
           </p>
           <h2
             id="playground-heading"
-            className="mt-1 text-lg font-semibold text-text"
+            className="mt-1 font-mono text-lg font-bold tracking-tight text-[#262626]"
           >
             Inspecciona el protocolo HTTP 402 en tiempo real
           </h2>
@@ -203,7 +203,7 @@ export function ApiPlaygroundCard() {
         <button
           type="submit"
           disabled={isLoading}
-          className="inline-flex min-h-[44px] items-center justify-center rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-text hover:bg-accent-hover disabled:opacity-60"
+          className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-accent px-5 py-2 font-mono text-sm font-semibold text-accent-text transition-colors hover:bg-accent-hover disabled:opacity-60"
         >
           {isLoading ? "Enviando petición..." : "Ejecutar llamada HTTP 402"}
         </button>
