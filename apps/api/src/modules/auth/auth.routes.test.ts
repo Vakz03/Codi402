@@ -328,6 +328,16 @@ describe("Auth endpoints (/register, /login, /me) + Error Handler", () => {
       assert.equal(badJson.json().error.code, "VALIDATION_ERROR");
       assert.ok(badJson.json().error.requestId);
 
+      const badMedia = await app.inject({
+        method: "POST",
+        url: "/api/v1/auth/login",
+        headers: { "content-type": "application/xml" },
+        payload: "<login/>",
+      });
+      assert.equal(badMedia.statusCode, 415);
+      assert.equal(badMedia.json().ok, false);
+      assert.equal(badMedia.json().error.code, "VALIDATION_ERROR");
+
       const notFound = await app.inject({
         method: "GET",
         url: "/api/v1/ruta-inexistente",

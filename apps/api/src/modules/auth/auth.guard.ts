@@ -29,16 +29,15 @@ export async function requireAuth(request: FastifyRequest): Promise<void> {
     throw Errors.unauthorized("Token de autenticacion requerido");
   }
 
+  let decoded: Partial<AuthJwtPayload>;
   try {
-    const decoded = jwt.verify(token, env.JWT_SECRET) as Partial<AuthJwtPayload>;
-    if (!decoded.creatorId || !decoded.email) {
-      throw Errors.unauthorized("Token invalido o expirado");
-    }
-    request.auth = { creatorId: decoded.creatorId, email: decoded.email };
-  } catch (err) {
-    if (err instanceof Error && err.name === "AppError") {
-      throw err;
-    }
+    decoded = jwt.verify(token, env.JWT_SECRET) as Partial<AuthJwtPayload>;
+  } catch {
     throw Errors.unauthorized("Token invalido o expirado");
   }
+
+  if (!decoded.creatorId || !decoded.email) {
+    throw Errors.unauthorized("Token invalido o expirado");
+  }
+  request.auth = { creatorId: decoded.creatorId, email: decoded.email };
 }

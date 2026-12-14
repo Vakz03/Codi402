@@ -47,25 +47,10 @@ export class PeyProviderError extends AppError {
 }
 
 export const Errors = {
-  validation(message = "Datos invalidos", details?: unknown) {
-    return new AppError({
-      code: "VALIDATION_ERROR",
-      statusCode: 400,
-      message,
-      details,
-    });
-  },
   unauthorized(message = "No autorizado") {
     return new AppError({
       code: "UNAUTHORIZED",
       statusCode: 401,
-      message,
-    });
-  },
-  forbidden(message = "Acceso denegado") {
-    return new AppError({
-      code: "FORBIDDEN",
-      statusCode: 403,
       message,
     });
   },
@@ -81,22 +66,6 @@ export const Errors = {
       code: "CONFLICT",
       statusCode: 409,
       message,
-    });
-  },
-  fileTooLarge(message = "El archivo supera el limite permitido") {
-    return new AppError({
-      code: "FILE_TOO_LARGE",
-      statusCode: 413,
-      message,
-    });
-  },
-  internal(message = "Error interno del servidor", cause?: unknown) {
-    return new AppError({
-      code: "INTERNAL_ERROR",
-      statusCode: 500,
-      message,
-      cause,
-      isOperational: false,
     });
   },
 } as const;

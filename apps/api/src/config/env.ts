@@ -1,8 +1,12 @@
-import "dotenv/config";
+import { config as loadEnv } from "dotenv";
 import { z } from "zod";
+
+loadEnv();
+loadEnv({ path: "../../.env" });
 
 const EnvSchema = z.object({
   DATABASE_URL: z.string().min(1),
+  PORT: z.coerce.number().int().positive().optional(),
   API_PORT: z.coerce.number().int().positive().default(4000),
   CORS_ORIGIN: z.string().default("http://localhost:3000"),
   JWT_SECRET: z.string().min(16).default("dev-only-jwt-secret-change-in-prod"),

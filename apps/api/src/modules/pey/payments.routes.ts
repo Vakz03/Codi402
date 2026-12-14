@@ -9,7 +9,10 @@ import { env } from "../../config/env.js";
 import { prisma } from "../../lib/prisma.js";
 import { sendError, sendOk } from "../../lib/http.js";
 import { signPaymentProof } from "../../lib/proof.js";
-import { verifyStandardWebhookSignature } from "./pey.webhook.js";
+import {
+  parsePeyWebhookEvent,
+  verifyStandardWebhookSignature,
+} from "./pey.webhook.js";
 
 export function buildPaymentProofIfPaid(payment: {
   id: string;
@@ -149,7 +152,23 @@ export async function settlePaymentById(paymentId: string, claveRastreo: string)
   });
 }
 
-export async function paymentsRoutes(app: FastifyInstance) {
+export interface PaymentsRoutesDeps {
+  peyMode?: "mock" | "live";
+  webhookSecret?: string;
+  findPaymentByPeyTransactionId?: (
+    peyTransactionId: string,
+  ) => Promise<{ id: string; status: "PENDING" | "PAID" | "EXPIRED" | "FAILED" } | null>;
+  settlePayment?: (paymentId: string, claveRastreo: string) => Promise<unknown>;
+  markPaymentStatus?: (
+    paymentId: string,
+    status: "EXPIRED" | "FAILED",
+  ) => Promise<unknown>;
+}
+
+export async function paymentsRoutes(
+  app: FastifyInstance,
+  deps: PaymentsRoutesDeps = {},
+) {
   app.get<{ Params: { paymentId: string } }>(
     "/api/v1/payments/:paymentId",
     async (request, reply) => {
@@ -219,63 +238,105 @@ export async function paymentsRoutes(app: FastifyInstance) {
     },
   );
 
-  // Webhook real de pey.mx (SacoDePapas)
-  app.post(API_ROUTES.webhooks.pey, async (request, reply) => {
-    const rawBody = JSON.stringify(request.body ?? {});
-    const webhookId = request.headers["webhook-id"] as string | undefined;
-    const webhookTimestamp = request.headers["webhook-timestamp"] as
-      | string
-      | undefined;
-    const webhookSignature = request.headers["webhook-signature"] as
-      | string
-      | undefined;
+  // Webhook real de pey.mx (SacoDePapas) — plugin encapsulado para preservar rawBody
+  await app.register(async (webhookApp) => {
+    webhookApp.addContentTypeParser(
+      "application/json",
+      { parseAs: "buffer" },
+      (_req, body, done) => {
+        done(null, body);
+      },
+    );
 
-    if (env.PEY_MODE === "live") {
-      const valid = verifyStandardWebhookSignature({
-        rawBody,
-        webhookId,
-        webhookTimestamp,
-        webhookSignature,
-        secret: env.PEY_WEBHOOK_SECRET,
-      });
-      if (!valid) {
+    webhookApp.post(API_ROUTES.webhooks.pey, async (request, reply) => {
+      const rawBody = Buffer.isBuffer(request.body)
+        ? request.body
+        : Buffer.from(
+            typeof request.body === "string" ? request.body : "",
+            "utf8",
+          );
+
+      const peyMode = deps.peyMode ?? env.PEY_MODE;
+      const webhookSecret = deps.webhookSecret ?? env.PEY_WEBHOOK_SECRET;
+
+      if (peyMode === "live") {
+        const webhookId = request.headers["webhook-id"] as string | undefined;
+        const webhookTimestamp = request.headers["webhook-timestamp"] as
+          | string
+          | undefined;
+        const webhookSignature = request.headers["webhook-signature"] as
+          | string
+          | undefined;
+
+        const valid = verifyStandardWebhookSignature({
+          rawBody,
+          webhookId,
+          webhookTimestamp,
+          webhookSignature,
+          secret: webhookSecret,
+        });
+        if (!valid) {
+          return sendError(
+            reply,
+            401,
+            "WEBHOOK_INVALID_SIGNATURE",
+            "Firma de webhook pey invalida",
+          );
+        }
+      }
+
+      let payload: unknown;
+      try {
+        payload = rawBody.length > 0 ? JSON.parse(rawBody.toString("utf8")) : {};
+      } catch {
         return sendError(
           reply,
-          401,
-          "WEBHOOK_INVALID_SIGNATURE",
-          "Firma de webhook pey invalida",
+          400,
+          "VALIDATION_ERROR",
+          "JSON invalido en webhook pey",
         );
       }
-    }
 
-    const body = (request.body ?? {}) as {
-      event?: string;
-      data?: {
-        id?: string;
-        transaction_id?: string;
-        clave_de_rastreo?: string;
-        claveRastreo?: string;
-      };
-    };
+      const parsedEvent = parsePeyWebhookEvent(payload);
+      if (parsedEvent.action === "ignore") {
+        return sendOk(reply, { ignored: true });
+      }
 
-    const txId = body.data?.id ?? body.data?.transaction_id;
-    if (!txId) {
-      return sendOk(reply, { ignored: true });
-    }
+      const findByTxId =
+        deps.findPaymentByPeyTransactionId ??
+        ((peyTransactionId: string) =>
+          prisma.codiPayment.findUnique({
+            where: { peyTransactionId },
+            select: { id: true, status: true },
+          }));
 
-    const payment = await prisma.codiPayment.findUnique({
-      where: { peyTransactionId: txId },
+      const payment = await findByTxId(parsedEvent.txId);
+      if (!payment) {
+        return sendOk(reply, { ignored: true });
+      }
+
+      if (parsedEvent.action === "settle") {
+        const settle = deps.settlePayment ?? settlePaymentById;
+        await settle(payment.id, parsedEvent.claveRastreo);
+        return sendOk(reply, { received: true, paymentId: payment.id });
+      }
+
+      const targetStatus =
+        parsedEvent.action === "expire" ? "EXPIRED" : "FAILED";
+      const markStatus =
+        deps.markPaymentStatus ??
+        ((paymentId: string, status: "EXPIRED" | "FAILED") =>
+          prisma.codiPayment.updateMany({
+            where: { id: paymentId, status: "PENDING" },
+            data: { status },
+          }));
+
+      await markStatus(payment.id, targetStatus);
+      return sendOk(reply, {
+        received: true,
+        paymentId: payment.id,
+        status: targetStatus,
+      });
     });
-    if (!payment) {
-      return sendOk(reply, { ignored: true });
-    }
-
-    const clave =
-      body.data?.clave_de_rastreo ??
-      body.data?.claveRastreo ??
-      `PEY-${txId.slice(-8)}`;
-
-    await settlePaymentById(payment.id, clave);
-    return sendOk(reply, { received: true, paymentId: payment.id });
   });
 }
