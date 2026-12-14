@@ -13,6 +13,7 @@ import {
   type RegisterInput,
   type Resource,
   type UnlockedResourcePayload,
+  type UpdateProfileInput,
   type UpdateResourceInput,
 } from "@codi402/shared";
 
@@ -33,13 +34,52 @@ async function request<T>(
     headers.set("authorization", `Bearer ${token}`);
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers,
-    cache: "no-store",
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      ...init,
+      headers,
+      cache: "no-store",
+    });
+  } catch {
+    return {
+      ok: false,
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "No fue posible conectar con el servidor",
+      },
+    };
+  }
 
-  return (await res.json()) as ApiResponse<T>;
+  let json: unknown;
+  try {
+    json = await res.json();
+  } catch {
+    return {
+      ok: false,
+      error: {
+        code: "INTERNAL_ERROR",
+        message: `Respuesta invalida del servidor (${res.status})`,
+      },
+    };
+  }
+
+  if (
+    typeof json === "object" &&
+    json !== null &&
+    "ok" in json &&
+    typeof (json as { ok: unknown }).ok === "boolean"
+  ) {
+    return json as ApiResponse<T>;
+  }
+
+  return {
+    ok: false,
+    error: {
+      code: "INTERNAL_ERROR",
+      message: "Error inesperado del servidor",
+    },
+  };
 }
 
 export type GateAccessResult =
@@ -60,6 +100,12 @@ export const apiClient = {
         body: JSON.stringify(body),
       }),
     me: (token: string) => request<CreatorProfile>(API_ROUTES.auth.me, {}, token),
+    updateMe: (token: string, body: UpdateProfileInput) =>
+      request<CreatorProfile>(
+        API_ROUTES.auth.me,
+        { method: "PATCH", body: JSON.stringify(body) },
+        token,
+      ),
   },
 
   resources: {

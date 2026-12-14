@@ -4,11 +4,48 @@ import {
   API_ROUTES,
   LoginSchema,
   RegisterSchema,
+  UpdateProfileSchema,
   type CreatorProfile,
 } from "@codi402/shared";
 import { prisma } from "../../lib/prisma.js";
-import { sendError, sendOk } from "../../lib/http.js";
+import { Errors } from "../../lib/errors.js";
+import { sendOk } from "../../lib/http.js";
 import { requireAuth, signCreatorToken } from "./auth.guard.js";
+
+export interface CreatorRecord {
+  id: string;
+  creatorName: string;
+  email: string;
+  passwordHash: string;
+  clabe: string | null;
+  createdAt: Date;
+}
+
+export interface CreatorRepository {
+  findByEmail(email: string): Promise<CreatorRecord | null>;
+  findById(id: string): Promise<CreatorRecord | null>;
+  create(data: {
+    creatorName: string;
+    email: string;
+    passwordHash: string;
+    clabe: string | null;
+  }): Promise<CreatorRecord>;
+  updateById(
+    id: string,
+    data: { creatorName?: string; clabe?: string | null },
+  ): Promise<CreatorRecord>;
+}
+
+export interface AuthRoutesDeps {
+  creatorRepo?: CreatorRepository;
+}
+
+const defaultCreatorRepo: CreatorRepository = {
+  findByEmail: (email) => prisma.creator.findUnique({ where: { email } }),
+  findById: (id) => prisma.creator.findUnique({ where: { id } }),
+  create: (data) => prisma.creator.create({ data }),
+  updateById: (id, data) => prisma.creator.update({ where: { id }, data }),
+};
 
 function toProfile(row: {
   id: string;
@@ -26,34 +63,26 @@ function toProfile(row: {
   };
 }
 
-export async function authRoutes(app: FastifyInstance) {
+export async function authRoutes(
+  app: FastifyInstance,
+  deps: AuthRoutesDeps = {},
+) {
+  const repo = deps.creatorRepo ?? defaultCreatorRepo;
+
   app.post(API_ROUTES.auth.register, async (request, reply) => {
-    const parsed = RegisterSchema.safeParse(request.body);
-    if (!parsed.success) {
-      return sendError(
-        reply,
-        400,
-        "VALIDATION_ERROR",
-        "Datos de registro invalidos",
-        parsed.error.flatten(),
-      );
-    }
+    const data = RegisterSchema.parse(request.body);
 
-    const exists = await prisma.creator.findUnique({
-      where: { email: parsed.data.email },
-    });
+    const exists = await repo.findByEmail(data.email);
     if (exists) {
-      return sendError(reply, 409, "CONFLICT", "El correo ya esta registrado");
+      throw Errors.conflict("El correo ya esta registrado");
     }
 
-    const passwordHash = await bcrypt.hash(parsed.data.password, 10);
-    const creator = await prisma.creator.create({
-      data: {
-        creatorName: parsed.data.creatorName,
-        email: parsed.data.email,
-        passwordHash,
-        clabe: parsed.data.clabe ?? null,
-      },
+    const passwordHash = await bcrypt.hash(data.password, 10);
+    const creator = await repo.create({
+      creatorName: data.creatorName,
+      email: data.email,
+      passwordHash,
+      clabe: data.clabe ?? null,
     });
 
     const accessToken = signCreatorToken({
@@ -65,27 +94,16 @@ export async function authRoutes(app: FastifyInstance) {
   });
 
   app.post(API_ROUTES.auth.login, async (request, reply) => {
-    const parsed = LoginSchema.safeParse(request.body);
-    if (!parsed.success) {
-      return sendError(
-        reply,
-        400,
-        "VALIDATION_ERROR",
-        "Credenciales invalidas",
-        parsed.error.flatten(),
-      );
-    }
+    const data = LoginSchema.parse(request.body);
 
-    const creator = await prisma.creator.findUnique({
-      where: { email: parsed.data.email },
-    });
+    const creator = await repo.findByEmail(data.email);
     if (!creator) {
-      return sendError(reply, 401, "UNAUTHORIZED", "Correo o contrasena incorrectos");
+      throw Errors.unauthorized("Correo o contrasena incorrectos");
     }
 
-    const valid = await bcrypt.compare(parsed.data.password, creator.passwordHash);
+    const valid = await bcrypt.compare(data.password, creator.passwordHash);
     if (!valid) {
-      return sendError(reply, 401, "UNAUTHORIZED", "Correo o contrasena incorrectos");
+      throw Errors.unauthorized("Correo o contrasena incorrectos");
     }
 
     const accessToken = signCreatorToken({
@@ -100,13 +118,33 @@ export async function authRoutes(app: FastifyInstance) {
     API_ROUTES.auth.me,
     { preHandler: requireAuth },
     async (request, reply) => {
-      const creator = await prisma.creator.findUnique({
-        where: { id: request.auth!.creatorId },
-      });
+      const creator = await repo.findById(request.auth!.creatorId);
       if (!creator) {
-        return sendError(reply, 404, "NOT_FOUND", "Cuenta no encontrada");
+        throw Errors.notFound("Cuenta no encontrada");
       }
       return sendOk(reply, toProfile(creator));
+    },
+  );
+
+  app.patch(
+    API_ROUTES.auth.me,
+    { preHandler: requireAuth },
+    async (request, reply) => {
+      const data = UpdateProfileSchema.parse(request.body);
+
+      const existing = await repo.findById(request.auth!.creatorId);
+      if (!existing) {
+        throw Errors.notFound("Cuenta no encontrada");
+      }
+
+      const updated = await repo.updateById(existing.id, {
+        ...(data.creatorName !== undefined
+          ? { creatorName: data.creatorName }
+          : {}),
+        ...(data.clabe !== undefined ? { clabe: data.clabe } : {}),
+      });
+
+      return sendOk(reply, toProfile(updated));
     },
   );
 }

@@ -11,9 +11,10 @@ Todas las rutas y esquemas viven en `packages/shared/src/`.
 ## Endpoints
 
 ### Auth (`SacoDePapas`)
-- `POST /api/v1/auth/register` -> `RegisterSchema` => `AuthResponse`
+- `POST /api/v1/auth/register` -> `RegisterSchema` => `AuthResponse` (`clabe` opcional/informativa; acepta omision, `""` o `null`, valida 18 digitos + digito verificador Banxico cuando se envia)
 - `POST /api/v1/auth/login` -> `LoginSchema` => `AuthResponse`
 - `GET /api/v1/auth/me` (Bearer) => `CreatorProfile`
+- `PATCH /api/v1/auth/me` (Bearer) -> `UpdateProfileSchema` => `CreatorProfile` (permite actualizar `creatorName` y configurar/limpiar `clabe`)
 
 ### Recursos Protegidos (`Vakz03`)
 - `GET /api/v1/resources` (Bearer) => `Resource[]`
