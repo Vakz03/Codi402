@@ -7,6 +7,7 @@ export const ApiErrorSchema = z.object({
     code: ErrorCodeSchema,
     message: z.string(),
     details: z.unknown().optional(),
+    requestId: z.string().optional(),
   }),
 });
 export type ApiErrorResponse = z.infer<typeof ApiErrorSchema>;

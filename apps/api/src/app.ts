@@ -3,16 +3,24 @@ import cors from "@fastify/cors";
 import { API_ROUTES } from "@codi402/shared";
 import { env } from "./config/env.js";
 import { sendOk } from "./lib/http.js";
-import { authRoutes } from "./modules/auth/auth.routes.js";
+import { registerErrorHandlers } from "./plugins/error-handler.js";
+import { authRoutes, type AuthRoutesDeps } from "./modules/auth/auth.routes.js";
 import { resourcesRoutes } from "./modules/resources/resources.routes.js";
 import { paymentsRoutes } from "./modules/pey/payments.routes.js";
 import { gateRoutes } from "./modules/gate/gate.routes.js";
 
-export async function buildApp() {
+export interface BuildAppOptions {
+  logger?: boolean;
+  authDeps?: AuthRoutesDeps;
+}
+
+export async function buildApp(options: BuildAppOptions = {}) {
   const app = Fastify({
-    logger: true,
+    logger: options.logger ?? true,
     bodyLimit: 8 * 1024 * 1024, // Soporta subida de archivos base64 hasta 5MB
   });
+
+  registerErrorHandlers(app);
 
   await app.register(cors, {
     origin: env.CORS_ORIGIN.split(",").map((s) => s.trim()),
@@ -28,7 +36,7 @@ export async function buildApp() {
     });
   });
 
-  await app.register(authRoutes);
+  await app.register(authRoutes, options.authDeps ?? {});
   await app.register(resourcesRoutes);
   await app.register(paymentsRoutes);
   await app.register(gateRoutes);

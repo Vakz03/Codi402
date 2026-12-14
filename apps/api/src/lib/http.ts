@@ -14,6 +14,7 @@ export function sendError(
   code: ErrorCode,
   message: string,
   details?: unknown,
+  requestId?: string,
 ) {
   return reply.code(statusCode).send({
     ok: false,
@@ -21,6 +22,7 @@ export function sendError(
       code,
       message,
       ...(details !== undefined ? { details } : {}),
+      ...(requestId ? { requestId } : {}),
     },
   });
 }
