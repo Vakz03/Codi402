@@ -10,6 +10,7 @@ import {
 import { prisma } from "../../lib/prisma.js";
 import { Errors } from "../../lib/errors.js";
 import { sendOk } from "../../lib/http.js";
+import { createRateLimiter } from "../../lib/rate-limit.js";
 import { requireAuth, signCreatorToken } from "./auth.guard.js";
 
 export interface CreatorRecord {
@@ -68,8 +69,16 @@ export async function authRoutes(
   deps: AuthRoutesDeps = {},
 ) {
   const repo = deps.creatorRepo ?? defaultCreatorRepo;
+  const registerRateLimit = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    max: 20,
+    keyPrefix: "auth-register",
+  });
 
-  app.post(API_ROUTES.auth.register, async (request, reply) => {
+  app.post(
+    API_ROUTES.auth.register,
+    { preHandler: registerRateLimit },
+    async (request, reply) => {
     const data = RegisterSchema.parse(request.body);
 
     const exists = await repo.findByEmail(data.email);

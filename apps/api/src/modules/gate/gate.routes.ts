@@ -8,6 +8,7 @@ import {
 import { env } from "../../config/env.js";
 import { prisma } from "../../lib/prisma.js";
 import { sendError, sendOk } from "../../lib/http.js";
+import { createRateLimiter } from "../../lib/rate-limit.js";
 import { verifyPaymentProof } from "../../lib/proof.js";
 import { getPeyAdapter } from "../pey/pey.webhook.js";
 import { getRemainingUnlocks } from "../resources/capacity.js";
@@ -221,8 +222,22 @@ export async function gateRoutes(app: FastifyInstance) {
     return sendHttp402Challenge(reply, resource, payerPhone);
   };
 
+  const gatePostRateLimit = createRateLimiter({
+    windowMs: 60 * 1000,
+    max: 30,
+    keyPrefix: "gate-post",
+  });
+
   app.get("/api/v1/gate/:slug", handleGateAccess);
-  app.post("/api/v1/gate/:slug", handleGateAccess);
+  app.post<{
+    Params: { slug: string };
+    Querystring: { payerPhone?: string };
+    Body?: { text?: string; payerPhone?: string };
+  }>(
+    "/api/v1/gate/:slug",
+    { preHandler: gatePostRateLimit },
+    handleGateAccess,
+  );
 
   // Entrega binaria directa para recursos FILE <= 5 MB protegidos por X-Payment-Proof
   app.get<{ Params: { slug: string } }>(

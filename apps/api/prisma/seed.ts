@@ -30,18 +30,18 @@ async function main() {
 
   await prisma.resource.upsert({
     where: { slug: "guia-sat-freelancers-2026" },
-    update: {},
+    update: { priceCents: 1 },
     create: {
       creatorId: creator.id,
       slug: "guia-sat-freelancers-2026",
       title: "Guia Practica RESICO & Facturacion 2026 (MX)",
       description: "Checklist accionable para declarar sin contador en 15 minutos.",
       previewText:
-        "En Mexico, el Regimen Simplificado de Confianza (RESICO) permite pagar entre 1% y 2.5% de ISR... Desbloquea la guia completa con plantillas por $5.00 MXN sin crear cuenta.",
+        "En Mexico, el Regimen Simplificado de Confianza (RESICO) permite pagar entre 1% y 2.5% de ISR... Desbloquea la guia completa por $0.01 MXN (demo CoDi real) sin crear cuenta.",
       type: "ARTICLE",
       accessMode: "TIME_PASS",
       passDurationHours: 24,
-      priceCents: 500,
+      priceCents: 1,
       contentMarkdown: `# Guia Practica RESICO 2026
 
 1. **Verifica tu constancia de situacion fiscal** con regimen 626 activo.
@@ -54,40 +54,40 @@ Gracias por desbloquear este contenido via **Codi402** con 0% de comision.`,
 
   await prisma.resource.upsert({
     where: { slug: "plantilla-pitch-deck-mx" },
-    update: {},
+    update: { priceCents: 1 },
     create: {
       creatorId: creator.id,
       slug: "plantilla-pitch-deck-mx",
       title: "Plantilla Notion + Figma: Pitch Deck FinTech MX",
       description: "Enlace privado a la carpeta editable con 14 slides probados.",
-      previewText: "Acceso directo sin suscripciones ni registros. Pago unico de $10.00 MXN via CoDi.",
+      previewText: "Acceso directo sin suscripciones ni registros. Pago unico de $0.01 MXN via CoDi (demo real).",
       type: "LINK",
       accessMode: "ONE_TIME",
       passDurationHours: 24,
-      priceCents: 1000,
+      priceCents: 1,
       targetUrl: "https://pey.build/",
     },
   });
 
   await prisma.resource.upsert({
     where: { slug: "api-resumen-ejecutivo" },
-    update: {},
+    update: { priceCents: 1 },
     create: {
       creatorId: creator.id,
       slug: "api-resumen-ejecutivo",
-      title: "Endpoint Protegido: Analizador de Texto ($2 MXN / llamada)",
+      title: "Endpoint Protegido: Analizador de Texto ($0.01 MXN / llamada)",
       description: "Demo de API monetizada por peticion con protocolo HTTP 402 + CoDi.",
-      previewText: "Ideal para probar micropagos de $2.00 MXN directo con CoDi sin comisiones.",
+      previewText: "Ideal para probar micropagos de $0.01 MXN directo con CoDi sin comisiones.",
       type: "API_ENDPOINT",
       accessMode: "ONE_TIME",
       passDurationHours: 1,
-      priceCents: 200,
+      priceCents: 1,
     },
   });
 
   await prisma.resource.upsert({
     where: { slug: "acceso-drop-edicion-limitada" },
-    update: {},
+    update: { priceCents: 1 },
     create: {
       creatorId: creator.id,
       slug: "acceso-drop-edicion-limitada",
@@ -95,12 +95,33 @@ Gracias por desbloquear este contenido via **Codi402** con 0% de comision.`,
       description:
         "Pase anti-bots con cupo garantizado bonificable en tu compra final.",
       previewText:
-        "Solo 50 accesos disponibles. Paga $20.00 MXN via CoDi (0% comision) para desbloquear el enlace privado del lanzamiento y tu codigo bonificable.",
+        "Solo 50 accesos disponibles. Paga $0.01 MXN via CoDi (0% comision) para desbloquear el enlace privado del lanzamiento y tu codigo bonificable.",
       type: "LINK",
       accessMode: "ONE_TIME",
       passDurationHours: 24,
-      priceCents: 2000,
+      priceCents: 1,
       maxUnlocks: 50,
+      targetUrl: "https://pey.build/",
+    },
+  });
+
+  await prisma.resource.upsert({
+    where: { slug: "drop-agotado-demo" },
+    update: { priceCents: 1, maxUnlocks: 1, unlockCount: 1 },
+    create: {
+      creatorId: creator.id,
+      slug: "drop-agotado-demo",
+      title: "Drop Edicion Limitada — Cupo Agotado (Demo 410 SOLD_OUT)",
+      description:
+        "Recurso de demostracion con cupo completo (1/1) para validar HTTP 410 SOLD_OUT.",
+      previewText:
+        "Este recurso alcanzo su limite de accesos y rechaza nuevos cobros con HTTP 410 SOLD_OUT.",
+      type: "LINK",
+      accessMode: "ONE_TIME",
+      passDurationHours: 24,
+      priceCents: 1,
+      maxUnlocks: 1,
+      unlockCount: 1,
       targetUrl: "https://pey.build/",
     },
   });

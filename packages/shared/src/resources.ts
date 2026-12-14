@@ -15,7 +15,7 @@ export const CreateResourceSchema = z.object({
   type: ResourceTypeSchema,
   accessMode: AccessModeSchema.default("ONE_TIME"),
   passDurationHours: z.number().int().min(1).max(720).default(24),
-  priceCents: z.number().int().min(100).max(800000), // $1.00 a $8,000.00 MXN (limite CoDi)
+  priceCents: z.number().int().min(1).max(800000), // $0.01 a $8,000.00 MXN (limite CoDi)
   maxUnlocks: z.number().int().min(1).max(1000000).nullable().optional(),
   active: z.boolean().default(true),
   // Payload protegido segun el tipo

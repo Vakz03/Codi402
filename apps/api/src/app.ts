@@ -17,6 +17,7 @@ export interface BuildAppOptions {
 export async function buildApp(options: BuildAppOptions = {}) {
   const app = Fastify({
     logger: options.logger ?? true,
+    trustProxy: true,
     bodyLimit: 8 * 1024 * 1024, // Soporta subida de archivos base64 hasta 5MB
   });
 

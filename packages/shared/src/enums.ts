@@ -39,6 +39,7 @@ export const ErrorCodeSchema = z.enum([
   "PEY_PROVIDER_ERROR",
   "WEBHOOK_INVALID_SIGNATURE",
   "FILE_TOO_LARGE",
+  "RATE_LIMITED",
   "INTERNAL_ERROR",
 ]);
 export type ErrorCode = z.infer<typeof ErrorCodeSchema>;

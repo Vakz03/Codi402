@@ -1,0 +1,14 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": {
+    "builder": "NIXPACKS",
+    "buildCommand": "npm run db:generate --workspace=@codi402/api"
+  },
+  "deploy": {
+    "startCommand": "npm run db:push --workspace=@codi402/api -- --skip-generate && npm run start --workspace=@codi402/api",
+    "healthcheckPath": "/api/v1/health",
+    "healthcheckTimeout": 60,
+    "restartPolicyType": "ON_FAILURE",
+    "restartPolicyMaxRetries": 5
+  }
+}
