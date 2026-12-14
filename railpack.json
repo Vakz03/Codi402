@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.railpack.com",
+  "steps": {
+    "build": {
+      "commands": [
+        "npm run db:generate --workspace=@codi402/api"
+      ]
+    }
+  },
+  "deploy": {
+    "startCommand": "npm run db:push --workspace=@codi402/api -- --skip-generate && npm run start --workspace=@codi402/api"
+  }
+}

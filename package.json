@@ -1,11 +1,15 @@
 {
   "name": "codi402",
   "private": true,
+  "engines": {
+    "node": "22.x"
+  },
   "workspaces": [
     "packages/*",
     "apps/*"
   ],
   "scripts": {
+    "start": "npm run db:push --workspace=@codi402/api -- --skip-generate && npm run start --workspace=@codi402/api",
     "dev:api": "npm run dev --workspace=@codi402/api",
     "dev:web": "npm run dev --workspace=@codi402/web",
     "build": "npm run build --workspaces --if-present",
