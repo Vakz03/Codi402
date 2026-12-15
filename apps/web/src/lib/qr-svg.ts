@@ -228,9 +228,16 @@ function createMatrix(spec: VersionSpec): {
     setFn(i, 6, i % 2 === 0);
   }
 
+  const lastAlign = spec.align[spec.align.length - 1];
   for (const r of spec.align) {
     for (const c of spec.align) {
-      if (isFunction[r * size + c]) continue;
+      if (
+        (r === 6 && c === 6) ||
+        (r === 6 && c === lastAlign) ||
+        (r === lastAlign && c === 6)
+      ) {
+        continue;
+      }
       for (let dr = -2; dr <= 2; dr++) {
         for (let dc = -2; dc <= 2; dc++) {
           const dark = Math.max(Math.abs(dr), Math.abs(dc)) !== 1;
