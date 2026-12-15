@@ -3,6 +3,28 @@ import { AccessModeSchema, ResourceTypeSchema } from "./enums.js";
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
 
+const OptionalPreviewImageUrlSchema = z.preprocess(
+  (val) => {
+    if (val === undefined) return undefined;
+    if (val === null) return null;
+    if (typeof val === "string") {
+      const trimmed = val.trim();
+      return trimmed === "" ? null : trimmed;
+    }
+    return val;
+  },
+  z
+    .string()
+    .url("La imagen de portada debe ser una URL valida")
+    .max(1000)
+    .refine(
+      (u) => u.startsWith("https://") || u.startsWith("http://"),
+      "La imagen de portada debe iniciar con https:// o http://",
+    )
+    .nullable()
+    .optional(),
+);
+
 export const CreateResourceSchema = z.object({
   slug: z
     .string()
@@ -12,6 +34,7 @@ export const CreateResourceSchema = z.object({
   title: z.string().trim().min(2).max(160),
   description: z.string().trim().max(500).optional(),
   previewText: z.string().trim().max(1000).optional(),
+  previewImageUrl: OptionalPreviewImageUrlSchema,
   type: ResourceTypeSchema,
   accessMode: AccessModeSchema.default("ONE_TIME"),
   passDurationHours: z.number().int().min(1).max(720).default(24),
@@ -37,6 +60,7 @@ export const ResourceSchema = z.object({
   title: z.string(),
   description: z.string().nullable(),
   previewText: z.string().nullable(),
+  previewImageUrl: z.string().nullable(),
   type: ResourceTypeSchema,
   accessMode: AccessModeSchema,
   passDurationHours: z.number().int(),
@@ -61,6 +85,7 @@ export const PublicResourcePreviewSchema = z.object({
   title: z.string(),
   description: z.string().nullable(),
   previewText: z.string().nullable(),
+  previewImageUrl: z.string().nullable(),
   type: ResourceTypeSchema,
   accessMode: AccessModeSchema,
   passDurationHours: z.number().int(),

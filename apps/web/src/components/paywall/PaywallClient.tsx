@@ -17,6 +17,7 @@ import {
   clearStoredProofToken,
   getStoredProofToken,
   normalizeUiError,
+  safeExternalUrl,
   setStoredProofToken,
 } from "@/lib/security";
 import { QrCoDiCard } from "./QrCoDiCard";
@@ -433,6 +434,16 @@ export function PaywallClient({
             </div>
           )}
         </section>
+
+        {phase !== "unlocked" && safeExternalUrl(preview.previewImageUrl) && (
+          <div className="overflow-hidden rounded-xl border border-border bg-surface">
+            <img
+              src={safeExternalUrl(preview.previewImageUrl) ?? undefined}
+              alt={`Portada de ${preview.title}`}
+              className="max-h-72 w-full object-cover"
+            />
+          </div>
+        )}
 
         {preview.previewText && phase !== "unlocked" && (
           <section

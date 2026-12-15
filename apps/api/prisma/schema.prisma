@@ -50,6 +50,7 @@ model Resource {
   title              String
   description        String?
   previewText        String?
+  previewImageUrl    String?
   type               ResourceType
   accessMode         AccessMode   @default(ONE_TIME)
   passDurationHours  Int          @default(24)

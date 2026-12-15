@@ -6,7 +6,9 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { PaywallClient } from "@/components/paywall/PaywallClient";
 import { apiClient } from "@/lib/api-client";
 import { formatMxnCents } from "@/lib/format";
-import { normalizeUiError } from "@/lib/security";
+import { normalizeUiError, safeExternalUrl } from "@/lib/security";
+
+export const dynamic = "force-dynamic";
 
 interface PublicPaywallPageProps {
   params: Promise<{ slug: string }>;
@@ -50,11 +52,20 @@ export async function generateMetadata({
     };
   }
 
+  const title = `${preview.title} (${formatMxnCents(preview.priceCents)})`;
+  const description =
+    preview.description ??
+    `Desbloquea ${preview.title} por ${formatMxnCents(preview.priceCents)} vía CoDi con 0% de comisión.`;
+  const safeImage = safeExternalUrl(preview.previewImageUrl);
+
   return {
-    title: `${preview.title} (${formatMxnCents(preview.priceCents)})`,
-    description:
-      preview.description ??
-      `Desbloquea ${preview.title} por ${formatMxnCents(preview.priceCents)} vía CoDi con 0% de comisión.`,
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      ...(safeImage ? { images: [{ url: safeImage }] } : {}),
+    },
   };
 }
 

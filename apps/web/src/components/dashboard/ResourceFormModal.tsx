@@ -46,6 +46,9 @@ export function ResourceFormModal({
   const [previewText, setPreviewText] = useState(
     initialResource?.previewText ?? "",
   );
+  const [previewImageUrl, setPreviewImageUrl] = useState(
+    initialResource?.previewImageUrl ?? "",
+  );
   const [type, setType] = useState<ResourceType>(
     initialResource?.type ?? "ARTICLE",
   );
@@ -150,6 +153,7 @@ export function ResourceFormModal({
         title: title.trim(),
         description: description.trim() || undefined,
         previewText: previewText.trim() || undefined,
+        previewImageUrl: previewImageUrl.trim() || null,
         type,
         accessMode,
         passDurationHours: Number.isFinite(parsedHours) ? parsedHours : 24,
@@ -215,6 +219,7 @@ export function ResourceFormModal({
       title: title.trim(),
       description: description.trim() || undefined,
       previewText: previewText.trim() || undefined,
+      previewImageUrl: previewImageUrl.trim() || null,
       type,
       accessMode,
       passDurationHours: Number.isFinite(parsedHours) ? parsedHours : 24,
@@ -473,6 +478,31 @@ export function ResourceFormModal({
               onChange={(e) => setPreviewText(e.target.value)}
               className="mt-1 w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-text"
             />
+          </div>
+
+          <div>
+            <label
+              htmlFor="res-preview-img"
+              className="block text-xs font-medium text-text"
+            >
+              Imagen de portada en vista previa (URL HTTPS, opcional)
+            </label>
+            <input
+              id="res-preview-img"
+              type="url"
+              maxLength={1000}
+              placeholder="https://.../portada.jpg"
+              value={previewImageUrl}
+              onChange={(e) => setPreviewImageUrl(e.target.value)}
+              className="mt-1 w-full rounded-md border border-border-strong bg-surface px-3 py-2 font-mono text-xs text-text"
+            />
+            {safeExternalUrl(previewImageUrl) && (
+              <img
+                src={safeExternalUrl(previewImageUrl) ?? undefined}
+                alt="Vista previa de portada"
+                className="mt-2 h-28 w-full rounded-md border border-border object-cover"
+              />
+            )}
           </div>
 
           {type === "ARTICLE" && (

@@ -38,6 +38,7 @@ function mapResource(row: {
   title: string;
   description: string | null;
   previewText: string | null;
+  previewImageUrl: string | null;
   type: "ARTICLE" | "LINK" | "FILE" | "API_ENDPOINT";
   accessMode: "ONE_TIME" | "TIME_PASS";
   passDurationHours: number;
@@ -59,6 +60,7 @@ function mapResource(row: {
     title: row.title,
     description: row.description,
     previewText: row.previewText,
+    previewImageUrl: row.previewImageUrl,
     type: row.type,
     accessMode: row.accessMode,
     passDurationHours: row.passDurationHours,
@@ -139,6 +141,7 @@ export async function resourcesRoutes(app: FastifyInstance) {
           title: data.title,
           description: data.description ?? null,
           previewText: data.previewText ?? null,
+          previewImageUrl: data.previewImageUrl ?? null,
           type: data.type,
           accessMode: data.accessMode,
           passDurationHours: data.passDurationHours,
@@ -205,6 +208,7 @@ export async function resourcesRoutes(app: FastifyInstance) {
           title: data.title,
           description: data.description,
           previewText: data.previewText,
+          previewImageUrl: data.previewImageUrl,
           type: data.type,
           accessMode: data.accessMode,
           passDurationHours: data.passDurationHours,
@@ -268,6 +272,7 @@ export async function resourcesRoutes(app: FastifyInstance) {
         title: resource.title,
         description: resource.description,
         previewText: resource.previewText,
+        previewImageUrl: resource.previewImageUrl,
         type: resource.type,
         accessMode: resource.accessMode,
         passDurationHours: resource.passDurationHours,
