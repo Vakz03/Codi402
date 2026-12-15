@@ -5,7 +5,7 @@ import { LegalShell, type LegalSection } from "@/components/legal/LegalShell";
 export const metadata: Metadata = {
   title: "Términos y Condiciones",
   description:
-    "Condiciones generales de uso aplicables a los sitios web, subdominios, aplicaciones, APIs y entornos de demostración operados por AnyVent Technologies.",
+    "Condiciones de uso aplicables a los sitios web, subdominios, aplicaciones, APIs y entornos de demostración operados por AnyVent Technologies.",
 };
 
 const SECTIONS: LegalSection[] = [
@@ -27,7 +27,7 @@ export default function TerminosPage() {
     <LegalShell
       active="terminos"
       title="Términos y Condiciones de Uso"
-      subtitle="Condiciones legales generales que regulan el acceso, navegación y uso de los sitios web, subdominios, plataformas digitales, APIs, librerías y entornos de demostración operados por AnyVent Technologies."
+      subtitle="Condiciones legales que regulan el acceso, navegación y uso de los sitios web, subdominios, plataformas digitales, APIs, librerías y entornos de demostración operados por AnyVent Technologies."
       updatedAt="15 de diciembre de 2026"
       sections={SECTIONS}
     >
@@ -36,7 +36,7 @@ export default function TerminosPage() {
           1. Identidad y Alcance
         </h2>
         <p className="text-muted">
-          Los presentes Términos y Condiciones Generales (los “Términos”) regulan el
+          Los presentes Términos y Condiciones de Uso (los “Términos”) regulan el
           acceso y uso de los portales web, subdominios bajo{" "}
           <span className="font-mono text-xs text-text">anyvent.com.mx</span>,
           aplicaciones web, interfaces de programación (APIs), herramientas de
