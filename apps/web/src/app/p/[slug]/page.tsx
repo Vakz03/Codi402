@@ -4,7 +4,7 @@ import type { PublicResourcePreview } from "@codi402/shared";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { PaywallClient } from "@/components/paywall/PaywallClient";
-import { apiClient } from "@/lib/api-client";
+import { apiClient, getPublicCoverUrl } from "@/lib/api-client";
 import { formatMxnCents } from "@/lib/format";
 import { normalizeUiError, safeExternalUrl } from "@/lib/security";
 
@@ -56,7 +56,9 @@ export async function generateMetadata({
   const description =
     preview.description ??
     `Desbloquea ${preview.title} por ${formatMxnCents(preview.priceCents)} vía CoDi con 0% de comisión.`;
-  const safeImage = safeExternalUrl(preview.previewImageUrl);
+  const safeImage = preview.hasPreviewImage
+    ? getPublicCoverUrl(preview.slug)
+    : safeExternalUrl(preview.previewImageUrl);
 
   return {
     title,

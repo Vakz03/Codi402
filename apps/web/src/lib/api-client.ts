@@ -20,6 +20,10 @@ const API_BASE =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") ??
   "http://localhost:4000";
 
+export function getPublicCoverUrl(slug: string): string {
+  return `${API_BASE}/api/v1/public/resources/${encodeURIComponent(slug)}/cover`;
+}
+
 async function request<T>(
   path: string,
   init: RequestInit = {},

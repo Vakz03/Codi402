@@ -3,6 +3,7 @@ import {
   API_ROUTES,
   CreateResourceSchema,
   MAX_FILE_BYTES,
+  MAX_PREVIEW_IMAGE_BYTES,
   UpdateResourceSchema,
   type PublicResourcePreview,
   type Resource,
@@ -39,6 +40,7 @@ function mapResource(row: {
   description: string | null;
   previewText: string | null;
   previewImageUrl: string | null;
+  previewImageMimeType: string | null;
   type: "ARTICLE" | "LINK" | "FILE" | "API_ENDPOINT";
   accessMode: "ONE_TIME" | "TIME_PASS";
   passDurationHours: number;
@@ -61,6 +63,7 @@ function mapResource(row: {
     description: row.description,
     previewText: row.previewText,
     previewImageUrl: row.previewImageUrl,
+    hasPreviewImage: Boolean(row.previewImageMimeType),
     type: row.type,
     accessMode: row.accessMode,
     passDurationHours: row.passDurationHours,
@@ -134,6 +137,31 @@ export async function resourcesRoutes(app: FastifyInstance) {
         }
       }
 
+      let previewImageBytes: Uint8Array<ArrayBuffer> | null = null;
+      let previewImageMimeType: string | null = null;
+      if (data.previewImageBase64) {
+        if (!data.previewImageMimeType) {
+          return sendError(
+            reply,
+            400,
+            "VALIDATION_ERROR",
+            "Se requiere previewImageMimeType (PNG, JPG, WebP o GIF)",
+          );
+        }
+        previewImageBytes = Uint8Array.from(
+          Buffer.from(data.previewImageBase64, "base64"),
+        );
+        if (previewImageBytes.byteLength > MAX_PREVIEW_IMAGE_BYTES) {
+          return sendError(
+            reply,
+            413,
+            "FILE_TOO_LARGE",
+            "La imagen de portada supera el limite de 2 MB",
+          );
+        }
+        previewImageMimeType = data.previewImageMimeType;
+      }
+
       const created = await prisma.resource.create({
         data: {
           creatorId: request.auth!.creatorId,
@@ -142,6 +170,8 @@ export async function resourcesRoutes(app: FastifyInstance) {
           description: data.description ?? null,
           previewText: data.previewText ?? null,
           previewImageUrl: data.previewImageUrl ?? null,
+          previewImageMimeType,
+          previewImageBytes,
           type: data.type,
           accessMode: data.accessMode,
           passDurationHours: data.passDurationHours,
@@ -202,6 +232,43 @@ export async function resourcesRoutes(app: FastifyInstance) {
         }
       }
 
+      let previewImageUpdate:
+        | {
+            previewImageBytes: Uint8Array<ArrayBuffer> | null;
+            previewImageMimeType: string | null;
+          }
+        | undefined;
+      if (data.previewImageBase64 === null) {
+        previewImageUpdate = {
+          previewImageBytes: null,
+          previewImageMimeType: null,
+        };
+      } else if (data.previewImageBase64) {
+        if (!data.previewImageMimeType) {
+          return sendError(
+            reply,
+            400,
+            "VALIDATION_ERROR",
+            "Se requiere previewImageMimeType (PNG, JPG, WebP o GIF)",
+          );
+        }
+        const imgBytes = Uint8Array.from(
+          Buffer.from(data.previewImageBase64, "base64"),
+        );
+        if (imgBytes.byteLength > MAX_PREVIEW_IMAGE_BYTES) {
+          return sendError(
+            reply,
+            413,
+            "FILE_TOO_LARGE",
+            "La imagen de portada supera el limite de 2 MB",
+          );
+        }
+        previewImageUpdate = {
+          previewImageBytes: imgBytes,
+          previewImageMimeType: data.previewImageMimeType,
+        };
+      }
+
       const updated = await prisma.resource.update({
         where: { id: existing.id },
         data: {
@@ -220,6 +287,7 @@ export async function resourcesRoutes(app: FastifyInstance) {
           fileName: data.fileName,
           fileMimeType: data.fileMimeType,
           ...(fileBytes !== undefined ? { fileBytes, fileSizeBytes } : {}),
+          ...(previewImageUpdate ?? {}),
         },
       });
 
@@ -273,6 +341,7 @@ export async function resourcesRoutes(app: FastifyInstance) {
         description: resource.description,
         previewText: resource.previewText,
         previewImageUrl: resource.previewImageUrl,
+        hasPreviewImage: Boolean(resource.previewImageMimeType),
         type: resource.type,
         accessMode: resource.accessMode,
         passDurationHours: resource.passDurationHours,
@@ -285,6 +354,35 @@ export async function resourcesRoutes(app: FastifyInstance) {
       };
 
       return sendOk(reply, preview);
+    },
+  );
+
+  // Portada publica de vista previa subida por el creador (PNG/JPG/WebP/GIF <= 2 MB)
+  app.get<{ Params: { slug: string } }>(
+    "/api/v1/public/resources/:slug/cover",
+    async (request, reply) => {
+      const resource = await prisma.resource.findUnique({
+        where: { slug: request.params.slug },
+        select: {
+          active: true,
+          previewImageMimeType: true,
+          previewImageBytes: true,
+        },
+      });
+
+      if (
+        !resource ||
+        !resource.active ||
+        !resource.previewImageBytes ||
+        !resource.previewImageMimeType
+      ) {
+        return sendError(reply, 404, "NOT_FOUND", "Portada no encontrada");
+      }
+
+      reply.header("content-type", resource.previewImageMimeType);
+      reply.header("x-content-type-options", "nosniff");
+      reply.header("cache-control", "public, max-age=300");
+      return reply.code(200).send(Buffer.from(resource.previewImageBytes));
     },
   );
 }

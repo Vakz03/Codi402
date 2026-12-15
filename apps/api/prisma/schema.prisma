@@ -49,9 +49,11 @@ model Resource {
   slug               String       @unique
   title              String
   description        String?
-  previewText        String?
-  previewImageUrl    String?
-  type               ResourceType
+  previewText          String?
+  previewImageUrl      String?
+  previewImageMimeType String?
+  previewImageBytes    Bytes?
+  type                 ResourceType
   accessMode         AccessMode   @default(ONE_TIME)
   passDurationHours  Int          @default(24)
   priceCents         Int

@@ -6,7 +6,7 @@ import type {
   PublicResourcePreview,
   UnlockedResourcePayload,
 } from "@codi402/shared";
-import { apiClient } from "@/lib/api-client";
+import { apiClient, getPublicCoverUrl } from "@/lib/api-client";
 import {
   ACCESS_MODE_LABELS,
   RESOURCE_TYPE_LABELS,
@@ -435,10 +435,15 @@ export function PaywallClient({
           )}
         </section>
 
-        {phase !== "unlocked" && safeExternalUrl(preview.previewImageUrl) && (
+        {phase !== "unlocked" &&
+          (preview.hasPreviewImage || safeExternalUrl(preview.previewImageUrl)) && (
           <div className="overflow-hidden rounded-xl border border-border bg-surface">
             <img
-              src={safeExternalUrl(preview.previewImageUrl) ?? undefined}
+              src={
+                preview.hasPreviewImage
+                  ? getPublicCoverUrl(preview.slug)
+                  : (safeExternalUrl(preview.previewImageUrl) ?? undefined)
+              }
               alt={`Portada de ${preview.title}`}
               className="max-h-72 w-full object-cover"
             />

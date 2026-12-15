@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  ALLOWED_PREVIEW_IMAGE_MIMES,
   CreateResourceSchema,
   MAX_FILE_BYTES,
+  MAX_PREVIEW_IMAGE_BYTES,
   UpdateResourceSchema,
   type AccessMode,
   type CreateResourceInput,
@@ -11,6 +13,7 @@ import {
   type ResourceType,
   type UpdateResourceInput,
 } from "@codi402/shared";
+import { getPublicCoverUrl } from "@/lib/api-client";
 import { RESOURCE_TYPE_LABELS, formatBytes } from "@/lib/format";
 import { readFileAsBase64, safeExternalUrl } from "@/lib/security";
 
@@ -49,6 +52,12 @@ export function ResourceFormModal({
   const [previewImageUrl, setPreviewImageUrl] = useState(
     initialResource?.previewImageUrl ?? "",
   );
+  const [previewImageBase64, setPreviewImageBase64] = useState<string | null>(null);
+  const [previewImageMimeType, setPreviewImageMimeType] = useState<
+    (typeof ALLOWED_PREVIEW_IMAGE_MIMES)[number] | null
+  >(null);
+  const [previewImageName, setPreviewImageName] = useState<string>("");
+  const [removeUploadedCover, setRemoveUploadedCover] = useState(false);
   const [type, setType] = useState<ResourceType>(
     initialResource?.type ?? "ARTICLE",
   );
@@ -154,6 +163,9 @@ export function ResourceFormModal({
         description: description.trim() || undefined,
         previewText: previewText.trim() || undefined,
         previewImageUrl: previewImageUrl.trim() || null,
+        ...(previewImageBase64 && previewImageMimeType
+          ? { previewImageBase64, previewImageMimeType }
+          : {}),
         type,
         accessMode,
         passDurationHours: Number.isFinite(parsedHours) ? parsedHours : 24,
@@ -220,6 +232,11 @@ export function ResourceFormModal({
       description: description.trim() || undefined,
       previewText: previewText.trim() || undefined,
       previewImageUrl: previewImageUrl.trim() || null,
+      ...(removeUploadedCover
+        ? { previewImageBase64: null, previewImageMimeType: null }
+        : previewImageBase64 && previewImageMimeType
+          ? { previewImageBase64, previewImageMimeType }
+          : {}),
       type,
       accessMode,
       passDurationHours: Number.isFinite(parsedHours) ? parsedHours : 24,
@@ -480,29 +497,102 @@ export function ResourceFormModal({
             />
           </div>
 
-          <div>
+          <div className="space-y-2 rounded-md border border-border bg-surface-subtle p-3">
             <label
-              htmlFor="res-preview-img"
+              htmlFor="res-preview-file"
               className="block text-xs font-medium text-text"
             >
-              Imagen de portada en vista previa (URL HTTPS, opcional)
+              Imagen de portada en vista previa (opcional — sube PNG/JPG/WebP hasta 2 MB o pega URL)
             </label>
+            <input
+              id="res-preview-file"
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                if (
+                  !(ALLOWED_PREVIEW_IMAGE_MIMES as readonly string[]).includes(
+                    file.type,
+                  )
+                ) {
+                  setSubmitError("Formato no soportado. Usa PNG, JPG, WebP o GIF.");
+                  e.target.value = "";
+                  return;
+                }
+                if (file.size > MAX_PREVIEW_IMAGE_BYTES) {
+                  setSubmitError("La imagen de portada supera el límite de 2 MB.");
+                  e.target.value = "";
+                  return;
+                }
+                try {
+                  const b64 = await readFileAsBase64(file);
+                  setSubmitError(null);
+                  setPreviewImageBase64(b64);
+                  setPreviewImageMimeType(
+                    file.type as (typeof ALLOWED_PREVIEW_IMAGE_MIMES)[number],
+                  );
+                  setPreviewImageName(file.name);
+                  setRemoveUploadedCover(false);
+                } catch {
+                  setSubmitError("No se pudo leer la imagen seleccionada.");
+                }
+              }}
+              className="block w-full text-xs text-muted file:mr-3 file:rounded-md file:border file:border-border-strong file:bg-surface file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-text hover:file:bg-bg"
+            />
+            {previewImageName && (
+              <div className="flex items-center justify-between text-[11px] text-muted">
+                <span className="truncate font-mono">{previewImageName}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPreviewImageBase64(null);
+                    setPreviewImageMimeType(null);
+                    setPreviewImageName("");
+                  }}
+                  className="font-medium text-danger-text hover:underline"
+                >
+                  Quitar
+                </button>
+              </div>
+            )}
             <input
               id="res-preview-img"
               type="url"
               maxLength={1000}
-              placeholder="https://.../portada.jpg"
+              placeholder="O pega una URL externa https://.../portada.jpg"
               value={previewImageUrl}
               onChange={(e) => setPreviewImageUrl(e.target.value)}
-              className="mt-1 w-full rounded-md border border-border-strong bg-surface px-3 py-2 font-mono text-xs text-text"
+              className="w-full rounded-md border border-border-strong bg-surface px-3 py-2 font-mono text-xs text-text"
             />
-            {safeExternalUrl(previewImageUrl) && (
+            {previewImageBase64 && previewImageMimeType ? (
+              <img
+                src={`data:${previewImageMimeType};base64,${previewImageBase64}`}
+                alt="Vista previa de portada subida"
+                className="h-28 w-full rounded-md border border-border object-cover"
+              />
+            ) : !removeUploadedCover && initialResource?.hasPreviewImage ? (
+              <div className="space-y-1.5">
+                <img
+                  src={getPublicCoverUrl(initialResource.slug)}
+                  alt="Portada actual"
+                  className="h-28 w-full rounded-md border border-border object-cover"
+                />
+                <button
+                  type="button"
+                  onClick={() => setRemoveUploadedCover(true)}
+                  className="text-[11px] font-medium text-danger-text hover:underline"
+                >
+                  Eliminar portada subida
+                </button>
+              </div>
+            ) : safeExternalUrl(previewImageUrl) ? (
               <img
                 src={safeExternalUrl(previewImageUrl) ?? undefined}
                 alt="Vista previa de portada"
-                className="mt-2 h-28 w-full rounded-md border border-border object-cover"
+                className="h-28 w-full rounded-md border border-border object-cover"
               />
-            )}
+            ) : null}
           </div>
 
           {type === "ARTICLE" && (

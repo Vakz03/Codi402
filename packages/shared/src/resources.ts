@@ -2,6 +2,13 @@ import { z } from "zod";
 import { AccessModeSchema, ResourceTypeSchema } from "./enums.js";
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
+export const MAX_PREVIEW_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB
+export const ALLOWED_PREVIEW_IMAGE_MIMES = [
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+] as const;
 
 const OptionalPreviewImageUrlSchema = z.preprocess(
   (val) => {
@@ -35,6 +42,8 @@ export const CreateResourceSchema = z.object({
   description: z.string().trim().max(500).optional(),
   previewText: z.string().trim().max(1000).optional(),
   previewImageUrl: OptionalPreviewImageUrlSchema,
+  previewImageMimeType: z.enum(ALLOWED_PREVIEW_IMAGE_MIMES).nullable().optional(),
+  previewImageBase64: z.string().nullable().optional(),
   type: ResourceTypeSchema,
   accessMode: AccessModeSchema.default("ONE_TIME"),
   passDurationHours: z.number().int().min(1).max(720).default(24),
@@ -61,6 +70,7 @@ export const ResourceSchema = z.object({
   description: z.string().nullable(),
   previewText: z.string().nullable(),
   previewImageUrl: z.string().nullable(),
+  hasPreviewImage: z.boolean().default(false),
   type: ResourceTypeSchema,
   accessMode: AccessModeSchema,
   passDurationHours: z.number().int(),
@@ -86,6 +96,7 @@ export const PublicResourcePreviewSchema = z.object({
   description: z.string().nullable(),
   previewText: z.string().nullable(),
   previewImageUrl: z.string().nullable(),
+  hasPreviewImage: z.boolean().default(false),
   type: ResourceTypeSchema,
   accessMode: AccessModeSchema,
   passDurationHours: z.number().int(),
