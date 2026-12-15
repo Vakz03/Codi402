@@ -152,6 +152,26 @@ export function registerErrorHandlers(app: FastifyInstance): void {
       );
     }
 
+    if (
+      "statusCode" in err &&
+      typeof err.statusCode === "number" &&
+      err.statusCode >= 400 &&
+      err.statusCode < 500
+    ) {
+      request.log.warn(
+        { requestId, fastifyCode, statusCode: err.statusCode },
+        err.message,
+      );
+      return sendError(
+        reply,
+        err.statusCode,
+        err.statusCode === 404 ? "NOT_FOUND" : "VALIDATION_ERROR",
+        err.message || "Solicitud invalida",
+        undefined,
+        requestId,
+      );
+    }
+
     // 5. Fallback seguro: nunca exponer stack traces ni detalles internos al cliente
     request.log.error({ err, requestId }, "Unhandled internal error");
     return sendError(

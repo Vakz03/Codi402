@@ -13,7 +13,6 @@ import {
   type RegisterInput,
   type Resource,
   type UnlockedResourcePayload,
-  type UpdateProfileInput,
   type UpdateResourceInput,
 } from "@codi402/shared";
 
@@ -64,13 +63,20 @@ async function request<T>(
     };
   }
 
-  if (
-    typeof json === "object" &&
-    json !== null &&
-    "ok" in json &&
-    typeof (json as { ok: unknown }).ok === "boolean"
-  ) {
-    return json as ApiResponse<T>;
+  if (typeof json === "object" && json !== null && "ok" in json) {
+    const rec = json as { ok: unknown; error?: unknown };
+    if (rec.ok === true) {
+      return json as ApiResponse<T>;
+    }
+    if (
+      rec.ok === false &&
+      typeof rec.error === "object" &&
+      rec.error !== null &&
+      typeof (rec.error as { code?: unknown }).code === "string" &&
+      typeof (rec.error as { message?: unknown }).message === "string"
+    ) {
+      return json as ApiResponse<T>;
+    }
   }
 
   return {
@@ -100,12 +106,6 @@ export const apiClient = {
         body: JSON.stringify(body),
       }),
     me: (token: string) => request<CreatorProfile>(API_ROUTES.auth.me, {}, token),
-    updateMe: (token: string, body: UpdateProfileInput) =>
-      request<CreatorProfile>(
-        API_ROUTES.auth.me,
-        { method: "PATCH", body: JSON.stringify(body) },
-        token,
-      ),
   },
 
   resources: {
@@ -152,17 +152,39 @@ export const apiClient = {
         headers.set(CODI402_HEADERS.paymentProof, opts.proofToken);
       }
 
-      const res = await fetch(`${API_BASE}${API_ROUTES.gate.access(slug)}`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          ...(opts?.payerPhone ? { payerPhone: opts.payerPhone } : {}),
-          ...(opts?.text ? { text: opts.text } : {}),
-        }),
-        cache: "no-store",
-      });
+      let res: Response;
+      try {
+        res = await fetch(`${API_BASE}${API_ROUTES.gate.access(slug)}`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            ...(opts?.payerPhone ? { payerPhone: opts.payerPhone } : {}),
+            ...(opts?.text ? { text: opts.text } : {}),
+          }),
+          cache: "no-store",
+        });
+      } catch {
+        return {
+          status: 0,
+          error: {
+            code: "INTERNAL_ERROR",
+            message: "No fue posible conectar con el servidor",
+          },
+        };
+      }
 
-      const json = (await res.json()) as Record<string, unknown>;
+      let json: Record<string, unknown>;
+      try {
+        json = (await res.json()) as Record<string, unknown>;
+      } catch {
+        return {
+          status: res.status,
+          error: {
+            code: "INTERNAL_ERROR",
+            message: `Respuesta invalida del servidor (${res.status})`,
+          },
+        };
+      }
       if (res.status === 200 && json.ok === true) {
         return {
           status: 200,

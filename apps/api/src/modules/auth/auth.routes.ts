@@ -141,12 +141,7 @@ export async function authRoutes(
     async (request, reply) => {
       const data = UpdateProfileSchema.parse(request.body);
 
-      const existing = await repo.findById(request.auth!.creatorId);
-      if (!existing) {
-        throw Errors.notFound("Cuenta no encontrada");
-      }
-
-      const updated = await repo.updateById(existing.id, {
+      const updated = await repo.updateById(request.auth!.creatorId, {
         ...(data.creatorName !== undefined
           ? { creatorName: data.creatorName }
           : {}),
