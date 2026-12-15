@@ -99,25 +99,24 @@ export function QrCoDiCard({
       </div>
 
       <div className="space-y-4 p-5">
-        {/* Contenedor fijo (208x208) para mantener CLS = 0 */}
-        <div className="mx-auto flex h-52 w-52 items-center justify-center rounded-md border border-border-strong bg-white p-2">
+        {/* Contenedor fijo (288x288) para mantener CLS = 0 y lectura nitida en QR V17 CoDi */}
+        <div className="mx-auto flex h-72 w-72 items-center justify-center rounded-xl border border-border-strong bg-white p-3">
           {imageDataUrl ? (
             <img
               src={imageDataUrl}
               alt={`Código QR CoDi para pagar ${formatMxnCents(challenge.amountCents)}`}
-              width={192}
-              height={192}
-              className="h-48 w-48 object-contain"
+              width={256}
+              height={256}
+              className="h-64 w-64 object-contain"
             />
           ) : qrSvg ? (
             <svg
               role="img"
               aria-label={`Código QR CoDi para pagar ${formatMxnCents(challenge.amountCents)} por ${challenge.title}`}
               viewBox={`-4 -4 ${qrSvg.size + 8} ${qrSvg.size + 8}`}
-              width={192}
-              height={192}
-              shapeRendering="crispEdges"
-              className="h-48 w-48"
+              width={256}
+              height={256}
+              className="h-64 w-64"
             >
               <rect
                 x={-4}
@@ -126,7 +125,7 @@ export function QrCoDiCard({
                 height={qrSvg.size + 8}
                 fill="#ffffff"
               />
-              <path d={qrSvg.path} fill="#09090b" />
+              <path d={qrSvg.path} fill="#000000" />
             </svg>
           ) : (
             <div className="p-3 text-center text-xs text-muted">

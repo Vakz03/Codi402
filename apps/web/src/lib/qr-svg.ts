@@ -277,6 +277,7 @@ function drawFormatInfo(
     const dark = ((bits >>> i) & 1) === 1;
     if (i < 6) modules[i * size + 8] = dark ? 1 : 0;
     else if (i < 8) modules[(i + 1) * size + 8] = dark ? 1 : 0;
+    else if (i === 8) modules[8 * size + 7] = dark ? 1 : 0;
     else modules[8 * size + (14 - i)] = dark ? 1 : 0;
 
     if (i < 8) modules[8 * size + (size - 1 - i)] = dark ? 1 : 0;

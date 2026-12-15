@@ -232,16 +232,15 @@ export function ApiPlaygroundCard() {
           {challenge && !unlocked && (
             <div className="flex flex-col justify-between rounded-md border border-border bg-surface-subtle p-4">
               <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
-                <div className="flex h-40 w-40 shrink-0 items-center justify-center rounded border border-border-strong bg-white p-2">
+                <div className="flex h-52 w-52 shrink-0 items-center justify-center rounded border border-border-strong bg-white p-2">
                   {qrSvg ? (
                     <svg
                       role="img"
                       aria-label={`QR CoDi de prueba por ${formatMxnCents(challenge.amountCents)}`}
                       viewBox={`-4 -4 ${qrSvg.size + 8} ${qrSvg.size + 8}`}
-                      width={144}
-                      height={144}
-                      shapeRendering="crispEdges"
-                      className="h-36 w-36"
+                      width={192}
+                      height={192}
+                      className="h-48 w-48"
                     >
                       <rect
                         x={-4}
@@ -250,7 +249,7 @@ export function ApiPlaygroundCard() {
                         height={qrSvg.size + 8}
                         fill="#ffffff"
                       />
-                      <path d={qrSvg.path} fill="#0f172a" />
+                      <path d={qrSvg.path} fill="#000000" />
                     </svg>
                   ) : (
                     <span className="text-center text-xs text-muted">QR CoDi</span>
