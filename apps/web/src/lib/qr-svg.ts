@@ -1,4 +1,4 @@
-// Codificador QR ISO/IEC 18004 en TypeScript puro (Byte mode UTF-8, ECC Level M, V1-V15)
+// Codificador QR ISO/IEC 18004 en TypeScript puro (Byte mode UTF-8, ECC Level M, V1-V25)
 
 const GF_EXP = new Uint8Array(512);
 const GF_LOG = new Uint8Array(256);
@@ -79,6 +79,16 @@ const VERSION_SPECS: VersionSpec[] = [
   { version: 13, dataCodewords: 334, ecPerBlock: 22, g1Blocks: 8, g1Data: 37, g2Blocks: 1, g2Data: 38, align: [6, 34, 62] },
   { version: 14, dataCodewords: 365, ecPerBlock: 24, g1Blocks: 4, g1Data: 40, g2Blocks: 5, g2Data: 41, align: [6, 26, 46, 66] },
   { version: 15, dataCodewords: 415, ecPerBlock: 24, g1Blocks: 5, g1Data: 41, g2Blocks: 5, g2Data: 42, align: [6, 26, 48, 70] },
+  { version: 16, dataCodewords: 453, ecPerBlock: 28, g1Blocks: 7, g1Data: 45, g2Blocks: 3, g2Data: 46, align: [6, 26, 50, 74] },
+  { version: 17, dataCodewords: 507, ecPerBlock: 28, g1Blocks: 10, g1Data: 46, g2Blocks: 1, g2Data: 47, align: [6, 30, 54, 78] },
+  { version: 18, dataCodewords: 563, ecPerBlock: 26, g1Blocks: 9, g1Data: 43, g2Blocks: 4, g2Data: 44, align: [6, 30, 56, 82] },
+  { version: 19, dataCodewords: 627, ecPerBlock: 26, g1Blocks: 3, g1Data: 44, g2Blocks: 11, g2Data: 45, align: [6, 30, 58, 86] },
+  { version: 20, dataCodewords: 669, ecPerBlock: 26, g1Blocks: 3, g1Data: 41, g2Blocks: 13, g2Data: 42, align: [6, 34, 62, 90] },
+  { version: 21, dataCodewords: 714, ecPerBlock: 26, g1Blocks: 17, g1Data: 42, g2Blocks: 0, g2Data: 0, align: [6, 28, 50, 72, 94] },
+  { version: 22, dataCodewords: 782, ecPerBlock: 28, g1Blocks: 17, g1Data: 46, g2Blocks: 0, g2Data: 0, align: [6, 26, 50, 74, 98] },
+  { version: 23, dataCodewords: 860, ecPerBlock: 28, g1Blocks: 4, g1Data: 47, g2Blocks: 14, g2Data: 48, align: [6, 30, 54, 78, 102] },
+  { version: 24, dataCodewords: 914, ecPerBlock: 28, g1Blocks: 6, g1Data: 45, g2Blocks: 14, g2Data: 46, align: [6, 28, 54, 80, 106] },
+  { version: 25, dataCodewords: 1000, ecPerBlock: 28, g1Blocks: 8, g1Data: 47, g2Blocks: 13, g2Data: 48, align: [6, 32, 58, 84, 110] },
 ];
 
 function selectVersion(byteLen: number): VersionSpec | null {
