@@ -45,8 +45,21 @@ export function SiteFooter() {
           </a>
         </nav>
 
-        <div className="w-full border-t border-border pt-5 font-mono text-[11px] text-muted">
-          © 2026 AnyVent Technologies · codi402/v1 · HTTP 402 Payment Required sobre CoDi (0% comisión)
+        <div className="flex w-full flex-col items-center justify-between gap-2 border-t border-border pt-5 font-mono text-[11px] text-muted sm:flex-row">
+          <span>
+            © 2026 AnyVent Technologies · codi402/v1 · HTTP 402 sobre CoDi (0% comisión)
+          </span>
+          <div className="flex items-center gap-4">
+            <Link href="/terminos" className="no-underline transition-colors hover:text-text">
+              Términos
+            </Link>
+            <Link href="/privacidad" className="no-underline transition-colors hover:text-text">
+              Privacidad
+            </Link>
+            <Link href="/cookies" className="no-underline transition-colors hover:text-text">
+              Cookies
+            </Link>
+          </div>
         </div>
       </div>
     </footer>
