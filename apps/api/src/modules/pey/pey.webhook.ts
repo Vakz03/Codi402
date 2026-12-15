@@ -96,6 +96,9 @@ interface PeyWebhookPayload {
   id?: string;
   clave_de_rastreo?: string;
   claveRastreo?: string;
+  metadata?: {
+    trackingKey?: string;
+  };
   transactions?: Array<{ transactionId?: string }>;
   data?: {
     id?: string;
@@ -139,6 +142,7 @@ export function parsePeyWebhookEvent(payload: unknown): PeyWebhookAction {
     body.data?.transaction_id;
 
   const resolveClave = (txId: string): string =>
+    body.metadata?.trackingKey ??
     body.clave_de_rastreo ??
     body.claveRastreo ??
     body.data?.clave_de_rastreo ??
